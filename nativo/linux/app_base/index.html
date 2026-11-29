@@ -1,0 +1,479 @@
+<!doctype html><html lang="pt-br"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sistema</title>
+<link rel="icon" type="image/png" sizes="256x256" href="sistema.png">
+<link rel="apple-touch-icon" href="sistema.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f2f5e">
+<link rel="stylesheet" href="app.css?v=61">
+</head><body>
+<div id="app">
+  <header>
+    <button id="btn-menu" class="hamb" title="Configurações, editor de louvores e avisos"><span></span><span></span><span></span></button>
+    <div class="marca"><span id="marca-svg"></span>
+      <b class="marca-igreja" id="marca-igreja">Projeção</b>
+    </div>
+    <nav class="tabs">
+      <button class="tab ativo" data-aba="louvor"><span class="ico" data-i="louvor"></span>Louvor</button>
+      <button class="tab" data-aba="biblia"><span class="ico" data-i="biblia"></span>Bíblia</button>
+      <button class="tab" data-aba="timer"><span class="ico" data-i="timer"></span>Timer</button>
+      <button class="tab" data-aba="relogio"><span class="ico" data-i="relogio"></span>Relógio</button>
+      <button class="tab" data-aba="texto"><span class="ico" data-i="texto"></span>Texto</button>
+      <button class="tab" data-aba="slides"><span class="ico" data-i="slides"></span>Apresentações</button>
+      <button class="tab" data-aba="fundos"><span class="ico" data-i="fundos"></span>Fundos</button>
+    </nav>
+    <button id="btn-estilo" class="estilo-btn"><span class="ico" data-i="estilo"></span><span id="estilo-nome">Estilo: Limpo</span></button>
+  </header>
+
+  <main>
+    <!-- ================= CONTEÚDO (esquerda, muda por aba) ================= -->
+    <section id="conteudo">
+      <!-- LOUVOR -->
+      <div class="view ativo" data-aba="louvor">
+        <div class="col col-lista">
+          <div class="busca"><input id="busca-louvor" placeholder="Buscar por nome, número ou trecho da letra…" autocomplete="off"></div>
+          <div class="lista" id="lista-louvores"></div>
+        </div>
+        <div class="col col-slides">
+          <h3 id="tit-slides">Slides do louvor</h3>
+          <div class="lista" id="lista-slides"><div class="vazio">Escolha um louvor à esquerda</div></div>
+        </div>
+      </div>
+      <!-- BÍBLIA -->
+      <div class="view" data-aba="biblia">
+        <div class="col col-livros">
+          <div class="busca"><input id="busca-livro" placeholder="Livro, ou um trecho do versículo…" autocomplete="off"></div>
+          <!-- Quando o que se digita não é nome de livro nenhum, a caixa vira
+               busca por TRECHO: o pastor cita e o operador acha sem saber a
+               referência. Fica aqui, no lugar da lista, e não mistura com nada. -->
+          <div class="lista" id="lista-livros"></div>
+          <div class="lista busca-trecho oculto" id="lista-trechos"></div>
+        </div>
+        <div class="col col-cv">
+          <h3 id="tit-caps">Capítulos</h3>
+          <div class="grid-num" id="grid-caps"></div>
+          <h3 id="tit-vers">Versículos</h3>
+          <div class="grid-num" id="grid-vers"><div class="vazio">Escolha um livro e capítulo</div></div>
+          <!-- Louvores que combinam com o versículo no ar. Só aparece quando há
+               sugestão: sem versículo escolhido, a faixa nem existe. -->
+          <div class="sug oculto" id="sug">
+            <div class="sug-cab"><span class="ico" data-i="louvor"></span>
+              <b>Louvores para este versículo</b>
+              <button class="sug-mais" id="sug-mais">ver mais</button></div>
+            <div class="sug-lista" id="sug-lista"></div>
+          </div>
+        </div>
+      </div>
+      <!-- TIMER -->
+      <div class="view centro" data-aba="timer">
+        <div class="card">
+          <h2>Cronômetro</h2>
+          <div class="row">
+            <button class="big-btn ouro" data-min="5">5 minutos</button>
+            <button class="big-btn" data-min="3">3 min</button>
+            <button class="big-btn" data-min="10">10 min</button>
+            <!-- as setinhas do Windows são feias e miúdas; estas são do Sistema,
+                 grandes o bastante para o dedo e para o mouse com pressa.
+                 O rótulo ficava DEPOIS do "+", repetindo o número que já estava
+                 ali ("5" e "5 min" lado a lado) e esticando a caixa para fora da
+                 fileira. Agora a unidade vem colada no número, e a caixa tem a
+                 mesma altura dos botões ao lado — era isso que dava a sensação
+                 de desalinhado. -->
+            <div class="passo-num">
+              <button class="pn-b" id="min-menos" title="Menos tempo">−</button>
+              <input type="number" id="timer-min" min="1" max="600" value="5">
+              <span class="pn-un" id="min-rot">min</span>
+              <button class="pn-b" id="min-mais" title="Mais tempo">+</button>
+            </div>
+            <input type="text" id="timer-rotulo" placeholder="Rótulo" value="Oração" style="flex:1;min-width:120px">
+          </div>
+          <div class="timer-display" id="timer-view">05:00</div>
+          <div class="row">
+            <button class="big-btn verde" id="timer-iniciar">Iniciar e Projetar</button>
+            <button class="big-btn" id="timer-pausar">Pausar</button>
+            <button class="big-btn vermelho" id="timer-parar">Parar</button>
+          </div>
+        </div>
+      </div>
+      <!-- RELÓGIO -->
+      <div class="view centro" data-aba="relogio">
+        <div class="card">
+          <h2>Relógio</h2>
+          <div class="timer-display" id="relogio-view">--:--</div>
+          <div class="row"><button class="big-btn verde" id="relogio-projetar">Projetar Relógio</button></div>
+        </div>
+      </div>
+      <!-- TEXTO -->
+      <div class="view centro" data-aba="texto">
+        <div class="card" style="width:min(820px,96%)">
+          <h2>Texto &amp; Avisos</h2>
+          <label class="campo-lbl">Avisos prontos — clique para preencher</label>
+          <div class="av-lista" id="av-lista"></div>
+          <label class="campo-lbl" for="texto-titulo" style="margin-top:18px">Título</label>
+          <input type="text" id="texto-titulo" placeholder="Ex.: AVISO" autocomplete="off">
+          <label class="campo-lbl" for="texto-livre" style="margin-top:14px">Texto</label>
+          <textarea id="texto-livre" placeholder="Escreva aqui. Cada linha aparece numa linha da tela."></textarea>
+          <label class="campo-lbl" style="margin-top:16px">Fundo</label>
+          <div class="fundos-liso" id="fundos-liso"></div>
+          <div class="row" style="margin-top:16px">
+            <button class="big-btn verde" id="texto-projetar">Projetar</button>
+          </div>
+        </div>
+      </div>
+      <!-- SLIDES (PowerPoint / PDF) -->
+      <div class="view centro" data-aba="slides">
+        <div class="card" style="width:min(880px,96%)">
+          <h2>Apresentações</h2>
+          <!-- igual à página de Fundos (ordem dele, 10/10/2026): quadradinhos com miniatura,
+               apagáveis, e o "+" para trazer uma nova. A da Evangelização vem junto como exemplo. -->
+          <div class="dica" id="ap-dica">Clique numa apresentação: ela abre <b>já no telão</b>, no slide 1, como um louvor. Ao passar o mouse, remova a que não usa mais. Para trazer uma nova, clique em <b>+</b> (PowerPoint, PDF ou imagem).</div>
+          <span class="sl-status" id="sl-status"></span>
+          <div class="grid-fundos" id="ap-grade"></div>
+        </div>
+        <!-- MODO APRESENTAÇÃO (tela nova aprovada por ele em 12/10/2026, "Limpo B"): ocupa a área da aba inteira
+             e não cobre nada; o painel da direita e o menu de cima ficam como sempre. À esquerda, a coluna de
+             slides (escondível, com alfinete); no meio, o palco: anterior | NO TELÃO AGORA | próximo.
+             SAIU (queixas do culto de 11/10): o cronômetro, o relógio, as duas telas iguais e as dicas de teclado. -->
+        <div id="apr" class="apr oculto">
+          <div class="apr-palco" id="apr-palco">
+            <div class="apr-lado ant" id="apr-l-ant">
+              <div class="apr-tag" id="apr-tag-ant">anterior</div>
+              <div class="apr-q"><img id="apr-ant-img" alt=""></div>
+              <div class="apr-hint"><big><span class="ico" data-i="ant"></span></big>clique para<br>projetar</div>
+            </div>
+            <div class="apr-grande" id="apr-grande">
+              <div class="apr-tag">No telão agora · <span id="apr-conta">Slide 1 de 1</span></div>
+              <div class="apr-q"><img id="apr-atual" alt=""><div class="apr-preto">Tela preta no telão</div></div>
+            </div>
+            <div class="apr-lado px" id="apr-l-px">
+              <div class="apr-tag" id="apr-tag-px">próximo</div>
+              <div class="apr-q"><img id="apr-seg" alt=""><span class="apr-fim-q" id="apr-seg-fim" hidden>Fim da apresentação</span></div>
+              <div class="apr-hint"><big><span class="ico" data-i="prox"></span></big>clique para<br>projetar</div>
+            </div>
+          </div>
+          <div class="apr-trilho" id="apr-trilho" title="Mostrar slides"><span class="apr-ic3"><span class="ico" data-i="painelAbre"></span></span><b>Mostrar slides</b></div>
+          <div class="apr-col" id="apr-col">
+            <div class="apr-ctopo">
+              <button class="apr-lk" id="ap-voltar" title="Voltar às apresentações"><span class="ico" data-i="voltar"></span>Apresentações</button>
+              <div class="apr-l1"><b class="apr-nm" id="apr-nome"></b>
+                <button class="apr-ib" id="apr-esconder" title="Esconder slides"><span class="ico" data-i="painelFecha"></span></button>
+                <button class="apr-ib" id="apr-fixar" title="Coluna fixada"><span class="ico" data-i="alfinete"></span></button>
+              </div>
+              <label class="apr-achar"><span class="ico" data-i="busca"></span><input id="apr-busca" placeholder="nº ou palavra" autocomplete="off" spellcheck="false"></label>
+            </div>
+            <div class="apr-lista" id="apr-lista"></div>
+          </div>
+          <div class="apr-num" id="apr-num" hidden><big id="apr-num-n"></big><small id="apr-num-s"></small></div>
+        </div>
+      </div>
+      <!-- FUNDOS -->
+      <div class="view centro" data-aba="fundos">
+        <div class="card" style="width:min(880px,96%)">
+          <h2>Fundos</h2>
+          <div class="dica">Clique na imagem para projetar. Ao passar o mouse, defina a <b>tela de espera</b> — exibida automaticamente entre os louvores — ou remova o fundo.</div>
+          <div class="fundo-cats" id="fundo-cats"></div>
+          <div class="grid-fundos" id="grid-fundos"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PAINEL DE PROJEÇÃO (direita, sempre visível) ================= -->
+    <aside id="painel">
+      <div class="estado-barra" id="estado-barra">
+        <span class="dot" id="dot"></span>
+        <span class="estado-txt" id="est-proj">Projeção fechada</span>
+      </div>
+      <div class="preview-box"><div class="mini"><iframe id="preview" src="projecao.html?v=61"></iframe>
+        <span class="prev-selo" id="prev-selo">O QUE ESTÁ NO TELÃO</span></div></div>
+      <div class="agora" id="agora">Pronto.</div>
+      <div class="nav2">
+        <button class="ctrl nav" id="btn-anterior" title="Slide anterior (seta ←)"><span class="ico" data-i="ant"></span></button>
+        <button class="ctrl projetar" id="btn-projecao"><span class="ico" data-i="play"></span> Projetar</button>
+        <button class="ctrl nav" id="btn-proximo" title="Próximo slide (seta → ou Espaço)"><span class="ico" data-i="prox"></span></button>
+      </div>
+      <div class="barra-ferr">
+        <button class="ff" id="btn-congelar" title="Segura a imagem no telão enquanto você prepara (tecla F)"><span class="ico" data-i="congelar"></span> Congelar</button>
+        <span class="sep"></span>
+        <button class="ff mini" id="btn-menor" title="Diminuir a letra">A−</button>
+        <button class="ff mini tam-label" id="tam-label" title="Voltar ao tamanho padrão">Padrão</button>
+        <button class="ff mini" id="btn-maior" title="Aumentar a letra">A+</button>
+        <span class="sep"></span>
+        <button class="ff mini" id="btn-procurar-telas" title="Procurar outras telas (o outro computador, o projetor, a TV)"></button>
+      </div>
+      <!-- Só aparecem quando o louvor no ar TEM o recurso. Sem louvor com cifra
+           ou sem versão animada, a fileira inteira some e o painel fica limpo. -->
+      <!-- a cifra é DESENHADA aqui dentro, letra e acordes, no visual do Sistema.
+           Antes isto era o PDF escaneado da coletânea dentro de um iframe: o
+           computador da igreja levava um tempão só para mostrar a primeira
+           página. O painel de tons entra depois do cabeçalho, pelo app.js. -->
+      <div class="cifra-ov oculto" id="cifra-ov">
+        <div class="cifra-cx">
+          <div class="cifra-cab" id="cifra-cab">
+            <span class="ico" data-i="violao"></span>
+            <b id="cifra-tit">Cifra</b>
+            <span class="tom-cx" id="cifra-tom-cx"></span>
+            <span class="cifra-zoom">
+              <button id="cifra-menor" title="Letra menor">A−</button>
+              <button id="cifra-maior" title="Letra maior">A+</button>
+              <button id="cifra-telao" title="Projetar a cifra no telão (ensaio do grupo)"><span class="ico" data-i="play"></span> Telão</button>
+            </span>
+            <button class="cifra-x" id="cifra-x" title="Fechar (Esc)">✕</button>
+          </div>
+          <div class="folha" id="cifra-folha"></div>
+        </div>
+      </div>
+      <div class="barra-extras oculto" id="barra-extras">
+        <button class="ff extra cifra oculto" id="btn-cifra"
+                title="Ver a cifra deste louvor"><span class="ico" data-i="violao"></span> Cifra</button>
+        <button class="ff extra cias oculto" id="btn-anim"
+                title="Exibir este louvor com a animação das CIAS"><span class="ico" data-i="cias"></span> Animação</button>
+      </div>
+      <div class="fila-tit-row">
+        <h3 class="fila-tit">Lista de projeção</h3>
+        <button class="mini-btn" id="btn-limpar" title="Esvaziar a lista">Limpar</button>
+      </div>
+      <div class="fila-itens" id="fila-itens"><div class="vazio">Dê dois cliques em um louvor ou versículo para montar a lista.</div></div>
+    </aside>
+  </main>
+
+  <!-- ================= MENU LATERAL (☰ Configurações) ================= -->
+  <div id="menu-overlay" class="menu-overlay oculto">
+    <aside class="menu-lateral">
+      <div class="menu-topo">
+        <h2>Configurações</h2>
+        <button id="menu-fechar" class="menu-x" title="Fechar">✕</button>
+      </div>
+      <nav class="menu-abas">
+        <button class="menu-aba ativo" data-sec="inicio">Início</button>
+        <button class="menu-aba" data-sec="igreja">Minha igreja</button>
+        <button class="menu-aba" data-sec="louvores">Meus louvores</button>
+        <button class="menu-aba" data-sec="celular">Celular</button>
+        <button class="menu-aba" data-sec="musica">Música</button>
+        <button class="menu-aba" data-sec="painel">Painel</button>
+        <button class="menu-aba" data-sec="sistema">Sistema</button>
+      </nav>
+      <div class="menu-corpo">
+        <!-- INÍCIO -->
+        <section class="menu-sec ativo" data-sec="inicio">
+          <div class="ini-marca" id="ini-marca"></div>
+          <h3 class="ini-tit">Sistema</h3>
+          <p class="ini-sub" id="ini-igreja">Projeção para a sua igreja</p>
+          <div class="ini-cards">
+            <button class="ini-card" data-ir="igreja"><b>Minha igreja</b><small>Nome e horários dos cultos</small></button>
+            <button class="ini-card" data-ir="louvores"><b>Meus louvores</b><small>Adicionar ou corrigir letras</small></button>
+            <button class="ini-card" id="ini-rever"><b>Como funciona</b><small>Rever a apresentação</small></button>
+            <button class="ini-card" data-ir="sistema"><b>Sistema</b><small>Restaurar o padrão</small></button>
+          </div>
+          <p class="ini-rodape"><span id="ini-versao">Versão 1.0.0</span> · Feito para a Igreja Cristã Maranata · funciona sem internet</p>
+          <!-- A autoria fica aqui: discreta, sem atrapalhar quem só quer operar
+               o culto, mas presente e encontrável por quem for procurar. -->
+          <p class="ini-autor">Desenvolvido por <b>Samuel Mariano Ribeiro</b></p>
+        </section>
+        <!-- CELULAR -->
+        <section class="menu-sec" data-sec="celular">
+          <p class="dica">Controle a projeção pelo celular, do banquinho do grupo de louvor. <b>Não precisa de internet</b> — só que os dois estejam na mesma rede.</p>
+          <div class="cel-caixa">
+            <div class="cel-qr" id="cel-qr"></div>
+            <div class="cel-info">
+              <label class="campo-lbl">Endereço para abrir no celular</label>
+              <div class="cel-url" id="cel-url">…</div>
+              <button class="big-btn" id="cel-copiar">Copiar endereço</button>
+            </div>
+          </div>
+          <h3 class="menu-h3">Como conectar</h3>
+          <ol class="cel-passos">
+            <li>No celular, ligue o <b>roteador wi-fi</b> (ponto de acesso).</li>
+            <li>No computador, conecte-se a essa rede do celular.</li>
+            <li>Aponte a câmera do celular para o código acima — ou digite o endereço no navegador.</li>
+          </ol>
+          <p class="dica" style="margin-top:14px">Se a igreja tiver wi-fi, é mais simples ainda: deixe os dois na rede da igreja e pule os dois primeiros passos.</p>
+        </section>
+        <!-- MEUS LOUVORES -->
+        <section class="menu-sec" data-sec="louvores">
+          <p class="dica">Adicione um louvor que não está na lista, ou corrija a letra de um existente.
+            Separe os slides com <b>uma linha em branco</b>. Escreva <b>CORO</b>, <b>FINAL</b> ou <b>BIS</b> sozinho numa linha para virar rótulo amarelo.</p>
+          <div class="row">
+            <input type="text" id="ed-num" placeholder="Nº" style="width:80px">
+            <input type="text" id="ed-titulo" placeholder="Título do louvor" style="flex:1;min-width:180px">
+          </div>
+          <textarea id="ed-letra" placeholder="CORO&#10;PRIMEIRA LINHA DO CORO,&#10;SEGUNDA LINHA.&#10;&#10;PRIMEIRA LINHA DO SEGUNDO SLIDE,&#10;SEGUNDA LINHA."></textarea>
+          <div class="row" style="margin-top:12px">
+            <button class="big-btn verde" id="ed-salvar">Salvar louvor</button>
+            <button class="big-btn" id="ed-limpar">Limpar campos</button>
+          </div>
+          <h3 class="menu-h3">Louvores que você adicionou</h3>
+          <div id="ed-lista" class="ed-lista"><div class="vazio">Nenhum ainda.</div></div>
+        </section>
+        <!-- MÚSICA — como o lado do músico funciona por dentro.
+             O Samuel pediu um lugar que explique a dinâmica inteira: cifra,
+             coletâneas, transposição, afinador e a razão das duas portas. É
+             leitura, não configuração: quem opera o culto não precisa passar
+             por aqui, e quem toca entende o que tem na mão. -->
+        <section class="menu-sec" data-sec="musica">
+          <p class="dica">Como funciona o lado do músico. Nada aqui precisa ser configurado — é para você saber o que o Sistema tem e por que ele se comporta assim.</p>
+
+          <h3 class="menu-h3">De onde vem a cifra</h3>
+          <div class="mus-bloco">
+            <p>O Sistema não guarda figuras de cifra: ele guarda <b>o acorde e a coluna da letra em que ele cai</b>. Por isso a cifra pode ser transposta, aumentada e reescrita em qualquer tom sem perder o alinhamento.</p>
+          </div>
+          <!-- 3.0.12 (ele, 25/10): saiu a lista "de onde vem o material" (Nível 2 / Nível 1 / Avulsos): "não é mais a verdade" -->
+
+
+          <h3 class="menu-h3">Cada instrumento lê o seu</h3>
+          <div class="mus-bloco">
+            <p>Quem toca violão recebe a folha de <b>acordes</b>. Quem toca sopro recebe o <b>caderno melódico</b>, já escrito na afinação do instrumento — o Si bemol do tenor e do soprano, o Mi bemol do alto e do barítono.</p>
+            <p>Não é a mesma folha traduzida na hora: são cadernos diferentes, e o Sistema entrega o que é seu quando você diz o que toca.</p>
+          </div>
+
+          <h3 class="menu-h3">Transpor</h3>
+          <div class="mus-bloco">
+            <p>Os dois botões de tom sobem e descem meio tom, como no Cifra Club. O deslocamento é <b>do seu aparelho e do louvor aberto</b>: cada músico escolhe o seu, e isso não mexe no telão nem no que os outros estão lendo.</p>
+            <p>A escrita segue a armadura do tom de chegada — tons de bemol saem com bemol, e não com sustenido. Escrever <code>A#</code> onde o músico espera <code>Bb</code> faz ele parar para pensar no meio do louvor.</p>
+          </div>
+
+          <h3 class="menu-h3">O afinador, e as duas portas</h3>
+          <div class="mus-bloco">
+            <p>O afinador fica na aba <b>Cifra</b> do celular, e roda <b>dentro do próprio aparelho</b>: o som não viaja até o computador e volta. Se viajasse, o atraso tornaria a agulha inútil. Vários músicos podem afinar ao mesmo tempo, cada um no seu.</p>
+            <p>Por causa disso o Sistema abre <b>duas portas</b>:</p>
+            <ul class="mus-lista">
+              <li>a <b>porta de todo dia</b>, que é por onde tudo funciona e nunca pergunta nada;</li>
+              <li>a <b>porta segura</b>, que só o afinador usa.</li>
+            </ul>
+            <p>A segunda existe porque o navegador só libera o microfone para uma página que chegou por endereço seguro. Não é sobre o que a página faz com o som — é sobre poder confiar que a página que chegou é a que o Sistema mandou.</p>
+            <p>Como não existe autoridade dentro da igreja para assinar esse endereço, <b>o próprio Sistema assina</b>. Por isso o celular pergunta uma vez se confia — e só uma vez, por aparelho. O certificado se refaz sozinho se o computador ganhar um endereço novo na rede.</p>
+          </div>
+        </section>
+        <!-- MINHA IGREJA -->
+        <section class="menu-sec" data-sec="igreja">
+          <p class="dica">Marque os cultos da sua igreja e o horário. O sistema usa isso para montar o aviso do dia sozinho.</p>
+          <input type="text" id="ig-nome" placeholder="Nome da igreja (ex.: ICM Iperó)">
+          <input type="text" id="ig-endereco" placeholder="Endereço (opcional)" style="margin-top:8px">
+          <div id="ig-cultos" class="ig-cultos"></div>
+          <!-- A Ceia e a Vigília não caem sempre no mesmo dia da semana: a
+               igreja marca conforme o mês. Ficavam de fora da lista acima (que
+               é organizada por dia da semana) e o aviso chutava "segunda-feira".
+               Aqui o operador põe a data DESTE mês e o aviso sai certo. -->
+          <div class="ig-dia" id="ig-moveis">
+            <h4>Ceia e Vigília <small>não têm dia fixo</small></h4>
+            <label class="ig-linha ig-movel"><span>Ceia</span>
+              <input type="date" id="ig-ceia-data"><input type="time" id="ig-ceia-hora" value="09:00"></label>
+            <label class="ig-linha ig-movel"><span>Vigília</span>
+              <input type="date" id="ig-vig-data"><input type="time" id="ig-vig-hora" value="22:00"></label>
+            <p class="dica" style="margin:8px 0 0">Sem data marcada, o aviso sai só com o convite e você escreve o dia na hora.</p>
+          </div>
+          <div class="ig-rodape">
+            <button class="big-btn verde" id="ig-salvar">Salvar</button>
+            <span class="ig-salvo" id="ig-salvo">Alterações são salvas neste computador</span>
+          </div>
+        </section>
+        <!-- SISTEMA -->
+        <!-- PAINEL: o que a igreja cantou, e por quanto tempo. O tempo separa
+             o louvor cantado inteiro daquele que passou de raspão. -->
+        <section class="menu-sec" data-sec="painel">
+          <h3>Painel do culto</h3>
+          <p class="menu-p">Os louvores e a Palavra que foram ao telão, e quanto tempo cada um ficou.</p>
+          <div class="pn-filtros">
+            <button class="pn-f ativo" data-dias="30">Últimos 30 dias</button>
+            <button class="pn-f" data-dias="90">3 meses</button>
+            <button class="pn-f" data-dias="365">1 ano</button>
+            <button class="pn-f" data-dias="0">Tudo</button>
+          </div>
+          <div class="pn-resumo" id="pn-resumo"></div>
+          <h4 class="pn-tit">Mais cantados</h4>
+          <div class="pn-lista" id="pn-mais"></div>
+          <h4 class="pn-tit">Mais tempo no telão</h4>
+          <div class="pn-lista" id="pn-tempo"></div>
+          <h4 class="pn-tit">Versículos mais projetados</h4>
+          <div class="pn-lista" id="pn-vers"></div>
+          <h4 class="pn-tit">Livros mais usados</h4>
+          <div class="pn-lista" id="pn-livros"></div>
+          <h4 class="pn-tit">Últimos cultos</h4>
+          <div class="pn-lista" id="pn-cultos"></div>
+        </section>
+        <section class="menu-sec" data-sec="sistema">
+          <!-- PÁGINA SISTEMA, 2ª proposta (ordem dele, 10/10/2026 15h20-15h29): "umas 4 opções no
+               máximo, de botões", cada uma abre um ASSISTENTE que guia passo a passo (como o
+               IObit: escolher → aviso → confirmação → feito, com Voltar e Cancelar). "As setinhas
+               do submenu são ridículas" e o "Ligado" no topo destoava: no topo, só o Completar. -->
+          <div class="reset-row destaque" id="linha-completar" hidden><div><b>Completar o Sistema</b><small id="comp-status">Baixa as animações das CIAS, as cifras e os cadernos de melodia (≈ 590 MB). Este botão só aparece porque elas ainda não estão neste computador.</small></div>
+            <button class="big-btn verde" id="btn-completar">Completar</button></div>
+
+          <div class="sis-botoes">
+            <button class="sis-bt" id="sis-bt-atualizar" data-assist="atualizar"><b>Atualizar</b><small id="sis-bt-atu-txt">Versão nova, busca automática e pendrive</small></button>
+            <button class="sis-bt" data-assist="restaurar"><b>Restaurar</b><small>Trazer de volta o que veio com o Sistema</small></button>
+            <button class="sis-bt perigo" data-assist="desinstalar"><b>Desinstalar</b><small>Tirar o Sistema deste computador</small></button>
+            <button class="sis-bt" data-assist="sobre"><b>Sobre o Sistema</b><small>Quem fez, licença e contato</small></button>
+          </div>
+
+          <div class="sis-pref">
+            <span>Louvores das CIAS abrem com a tela animada</span>
+            <button class="chave" id="btn-anim-auto" title="Desligado, o louvor das crianças abre como texto e você liga na hora, no botão Animação.">Ligado</button>
+          </div>
+
+          <p class="sis-assina">Sistema <span id="sis-versao"></span> · desenvolvido por <b>Samuel Mariano Ribeiro</b></p>
+
+          <!-- os painéis que o assistente mostra: guardados aqui, com os mesmos ids de sempre -->
+          <div id="sis-painel-atualizar" class="sis-painel" hidden>
+            <div class="reset-row"><div><b>Verificar atualização</b><small id="atu-status">Procura a versão mais nova na internet. Suas coisas nunca são apagadas, e o conteúdo pesado não baixa de novo.</small></div>
+              <button class="big-btn" id="btn-atualizar">Verificar</button></div>
+            <div class="reset-row"><div><b>Procurar atualização sozinho ao abrir</b><small>Se houver internet, o Sistema avisa quando existir versão nova. Nada se instala sem você mandar.</small></div>
+              <button class="big-btn" id="btn-atu-auto">Ligado</button></div>
+            <div class="reset-row"><div><b>Levar para outro computador</b><small id="usb-status">Grava num pendrive o instalador, as animações, cifras, melodias e as suas configurações — pronto para instalar lá.</small></div>
+              <button class="big-btn" id="btn-usb">Exportar</button></div>
+          </div>
+          <div id="sis-painel-sobre" class="sis-painel" hidden>
+            <div class="cred-bloco">
+              <p><b>Sistema</b> — projeção para igrejas.<br>
+                 Desenvolvido por <b>Samuel Mariano Ribeiro</b>, 2026.</p>
+              <div id="cred-extra" style="display:none">
+                <p>O código é livre: pode ser copiado, modificado e usado por qualquer
+                   igreja, inclusive comercialmente. A única condição é que o nome do
+                   autor continue citado. Código sob licença MIT, conteúdo sob
+                   Creative Commons Atribuição 4.0.</p>
+                <p>As letras dos louvores, o texto bíblico, as cifras e as artes de
+                   fundo pertencem à Igreja Cristã Maranata e não fazem parte dessa
+                   licença.</p>
+                <p>Fontes: <b>Outfit</b> (Rodrigo Fuenzalida) e <b>Bebas Neue</b>
+                   (Dharma Type), ambas sob SIL Open Font License, distribuídas junto
+                   com o programa.</p>
+              </div>
+              <button id="btn-cred-mais" class="cred-mais-btn">ver mais ▾</button>
+            </div>
+            <div class="reset-row"><div><b>Apresentação inicial</b><small>Rever como o Sistema funciona e reconfigurar a igreja.</small></div>
+              <button class="big-btn" id="btn-rever">Ver de novo</button></div>
+            <div class="reset-row"><div><b>Achou um defeito ou tem uma ideia?</b><small id="contato-mail">samuelsaxdiesel@gmail.com</small></div>
+              <button class="big-btn" id="btn-contato">Copiar e-mail</button></div>
+          </div>
+</section>
+      </div>
+    </aside>
+  </div>
+</div>
+<div id="toast"></div>
+
+<!-- ================= BOAS-VINDAS / APRESENTAÇÃO ================= -->
+<div id="bemvindo" class="bv-overlay oculto">
+  <div class="bv-box">
+    <div class="bv-passos" id="bv-passos"></div>
+    <div class="bv-corpo" id="bv-corpo"></div>
+    <div class="bv-rodape">
+      <button class="bv-pular" id="bv-pular">Pular apresentação</button>
+      <div class="bv-navs">
+        <button class="big-btn" id="bv-voltar">Voltar</button>
+        <button class="big-btn verde" id="bv-avancar">Continuar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="dados/biblia.js"></script>
+<script src="dados/louvores.js?v=61"></script>
+<script src="dados/repetidos.js?v=61"></script>
+<script src="dados/repeticoes.js?v=61"></script>
+<script src="dados/fundos.js"></script>
+<script src="dados/galeria.js?v=61"></script>
+<!-- sugestões de louvor por versículo: tabela pronta, o Sistema só consulta -->
+<script src="dados/sugestoes.js"></script>
+<script src="icones.js?v=61"></script>
+<script src="app.js?v=61"></script>
+</body></html>

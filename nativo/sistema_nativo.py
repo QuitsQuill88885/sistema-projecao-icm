@@ -3182,6 +3182,7 @@ class Controle(QObject):
                 print("estender:", e, flush=True)
         elif sys.platform.startswith("linux") and os.environ.get("NATIVO_SEM_ESTENDER") != "1":
             self._ligar_hdmi_linux()          # o estender_telas da 3.0.12 no Linux: o ligar_hdmi (xrandr)
+            QTimer.singleShot(1500, self._ver_porta_hdmi)
         QTimer.singleShot(2500, self.posicionar)
 
     def _ligar_hdmi_linux(self):
@@ -3196,6 +3197,48 @@ class Controle(QObject):
         except Exception as e:
             print("ligar_hdmi:", e, flush=True)
             return None
+
+    # ---- HDMI FORÇADO (29/11): só por botão do operador; nunca sozinho
+    @Property(bool, notify=telasMudou)
+    def podeForcarHdmi(self):
+        return bool(getattr(self, "_pode_forcar", False))
+
+    @Property(str, notify=telasMudou)
+    def hdmiForcado(self):
+        return getattr(self, "_hdmi_forcado", "") or ""
+
+    def _ver_porta_hdmi(self):
+        if sys.platform.startswith("linux") and os.environ.get("NATIVO_SEM_ESTENDER") != "1":
+            import telas_linux
+            self._pode_forcar = telas_linux.porta_apagada() is not None
+            self.telasMudou.emit()
+
+    @Slot()
+    def forcarHdmi(self):
+        if not sys.platform.startswith("linux") or os.environ.get("NATIVO_SEM_ESTENDER") == "1":
+            return
+        import telas_linux
+        nome = telas_linux.forcar_hdmi()
+        print("HDMI forçado pelo botão:", nome or "não aceitou", flush=True)
+        if not nome:
+            self.aviso.emit("O HDMI não aceitou ser forçado.")
+            return
+        self._hdmi_forcado, self._pode_forcar = nome, False
+        self.telasMudou.emit()
+        self.aviso.emit("HDMI forçado. Se não aparecer na TV, use \"Desligar HDMI forçado\".")
+        QTimer.singleShot(2500, self.posicionar)
+
+    @Slot()
+    def desligarHdmiForcado(self):
+        nome = getattr(self, "_hdmi_forcado", "")
+        if not nome:
+            return
+        import telas_linux
+        if telas_linux.desligar_hdmi(nome):
+            print("HDMI forçado desligado:", nome, flush=True)
+            self._hdmi_forcado = ""
+            self.telasMudou.emit()
+            QTimer.singleShot(2500, self.posicionar)
 
     @Slot()
     def continuarAssim(self):
@@ -3219,6 +3262,7 @@ class Controle(QObject):
                 QTimer.singleShot(1500, self.posicionar)
                 return
             self.aviso_proj = True; self.telasMudou.emit()
+            self._ver_porta_hdmi()
 
     # ---- DUAS TELAS PELA REDE (3.0.9-3.0.12: dtVigiar, dtCartao, dtAcao, dtPilula do app.js). O outro computador (o Vaio)
     # abre o retorno.html DESTE PC e se apresenta pelo /api/apoio; o servidor é o da 3.0.12 (apoio_ola, apoio_mudar e o
@@ -3609,6 +3653,7 @@ def main():
     frase("Preparando os louvores e a Bíblia…", 0.25)
     ctl = Controle(A, cerebro.Biblia(A))
     _marca('Bíblia + Controle')
+    app.aboutToQuit.connect(ctl.desligarHdmiForcado)      # 29/11: o HDMI forçado não fica para trás
     frase("Ligando o celular…", 0.38)
     eng = QQmlApplicationEngine()
     ctx = eng.rootContext()

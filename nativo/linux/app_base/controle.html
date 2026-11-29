@@ -1,0 +1,2428 @@
+<!doctype html><html lang="pt-br"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1526">
+<title>Sistema — Controle</title>
+<link rel="icon" type="image/png" href="sistema.png">
+<style>
+:root{
+  --fundo:#0b1526; --painel:#16233c; --painel2:#1e2d49; --borda:#2c3d5c;
+  --txt:#eaf0fb; --suave:#9db3d6; --ouro:#f5d76e; --verde:#2e8b57; --vermelho:#a31a1a; --azul:#14487a;
+}
+/* TOUCH-ACTION: o `user-scalable=no` do viewport o iPhone IGNORA desde o iOS 10.
+   Quem realmente mata o zoom do toque duplo e' isto. Sem ele, marcar versiculo
+   (que pede dois toques) dava zoom na tela no meio do culto. */
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;
+  touch-action:manipulation}
+/* ALTURA: 100% mede a tela do iPhone COM a barra do Safari recolhida, e quando
+   ela reaparece o fim da página fica embaixo dela — foi assim que "o rodapé
+   comeu as últimas linhas da cifra". 100dvh acompanha a barra; o 100% fica de
+   reserva para navegador velho, que lê a primeira e ignora a segunda.
+
+   TAMANHO DO TEXTO: sem o text-size-adjust o iPhone AUMENTA o texto por conta
+   própria, e ele não aumenta a linha de acordes e a linha da letra na mesma
+   proporção — o acorde sai de cima da sílaba. No computador não acontece, por
+   isso a cifra parecia certa aqui e torta no celular dele. */
+html,body{height:100%;height:100dvh;-webkit-text-size-adjust:100%;text-size-adjust:100%;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:var(--fundo);color:var(--txt);
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+button{font-family:inherit;color:inherit;border:none;cursor:pointer}
+
+/* ---- topo: o que está no telão ---- */
+header{padding:10px 14px calc(10px + env(safe-area-inset-top));background:linear-gradient(180deg,#12294a,#0d1f3a);
+  border-bottom:2px solid var(--vermelho);position:sticky;top:0;z-index:5}
+.estado{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--suave)}
+.pt{width:9px;height:9px;border-radius:50%;background:#556;flex:none}
+.estado.vivo{color:#ff9b9b} .estado.vivo .pt{background:#e23;box-shadow:0 0 8px #e23;animation:pulsa 1.6s infinite}
+.estado.frio{color:var(--ouro)} .estado.frio .pt{background:var(--ouro)}
+@keyframes pulsa{0%,100%{opacity:1}50%{opacity:.3}}
+.agora{margin-top:6px;font-size:14px;font-weight:600;line-height:1.3;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* prévia ao vivo: uma cópia do telão, do tamanho certo pro celular */
+.previa{margin-top:8px;width:min(100%,calc(24vh * 16 / 9));aspect-ratio:16/9;border-radius:9px;overflow:hidden;
+  background:#000;border:1px solid var(--borda);position:relative;margin-left:auto;margin-right:auto}
+.previa iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.previa.vivo{border-color:#c22;box-shadow:0 0 0 1px #c22}
+.previa.frio{border-color:var(--ouro)}
+/* toque na prévia = recolher. Ela comia mais da metade da tela e sobrava uma
+   janelinha pra escolher versículo; agora o operador decide quando quer o espaço */
+.previa.mini{height:0;margin-top:0;border-width:0}
+.previa-dica{text-align:center;font-size:10.5px;color:#6f86a8;margin-top:3px;letter-spacing:.3px}
+/* projeção fechada: não adianta apertar o rodapé, então ele apaga */
+footer.fechado{opacity:.4;pointer-events:none}
+
+/* ---- abas ---- */
+nav{display:flex;gap:4px;padding:8px 10px;background:#101d33}
+nav button{flex:1;padding:9px 4px;border-radius:8px;background:transparent;color:var(--suave);
+  font-size:12.5px;font-weight:600}
+nav button.on{background:var(--painel2);color:var(--ouro)}
+
+/* ---- conteúdo ---- */
+/* SEM respiro em cima: com padding-top, sobrava uma faixa de 10px ACIMA da
+   caixa de busca grudada, e os itens passavam por ali aparecendo cortados.
+   O respiro foi para dentro da própria caixa. */
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 10px 10px;
+  /* A CAIXA DE BUSCA FICA GRUDADA NO TOPO e, para o navegador, aquele espaço
+     está livre. Então "leve este item até a vista" encostava o item no topo
+     ZERO — ou seja, ATRÁS do campo de busca, cortado ao meio. Era o que o
+     Samuel via como "a busca encavala a lista". Declarando a faixa ocupada,
+     todo scrollIntoView desta tela para ANTES dela, sozinho. O valor real é
+     medido no ar por medirBusca() — este aqui é só o piso de segurança para o
+     caso de a medida ainda não ter acontecido. */
+  scroll-padding-top:64px}
+/* A caixa gruda no topo, mas sem fundo em cima e sem ficar acima dos cabeçalhos
+   ela deixava a lista aparecer POR TRÁS — item cortado ao meio, atrás do campo. */
+.busca{position:sticky;top:0;background:var(--fundo);padding:10px 0 8px;z-index:6}
+.busca input{width:100%;padding:14px 15px;border-radius:11px;border:1px solid var(--borda);
+  background:#0c1830;color:#fff;font-size:16px}
+.lista{display:flex;flex-direction:column;gap:5px}
+/* a busca por trecho: o pastor cita, o operador acha sem saber a referência */
+.trecho-cab{padding:6px 4px 8px;font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--ouro)}
+.item-trecho b{display:block;color:var(--ouro);font-size:12.5px;margin-bottom:3px}
+.item-trecho small{display:block;color:#a9bcd8;font-size:12.5px;line-height:1.35}
+.item{padding:11px 13px;border-radius:9px;background:var(--painel);font-size:13.5px;line-height:1.3;
+  display:flex;align-items:center;gap:9px}
+/* trilha: onde estou e como voltar */
+/* o Voltar e o "onde estou" acompanham a rolagem — em Salmos 119 eles sumiam
+   lá pra cima e o operador tinha que rolar tudo de volta pra trocar de capítulo */
+.trilha{position:sticky;top:0;z-index:3;background:var(--fundo);padding:10px 0 7px;
+        display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.volta{background:var(--painel2);border-radius:8px;padding:8px 12px;font-size:12.5px;font-weight:600;color:var(--txt)}
+.volta:active{background:#26375a}
+.onde{margin-left:auto;font-size:12.5px;font-weight:700;color:var(--ouro)}
+.item:active{background:var(--azul)}
+.item.sel{background:var(--azul);font-weight:600}
+.item .no-ar{font-style:normal;font-size:10px;color:var(--ouro);letter-spacing:.3px;margin-left:4px}
+.item small{color:var(--ouro);font-weight:700;min-width:34px}
+.vazio{padding:26px 14px;text-align:center;color:#6f86a8;font-style:italic;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:6px}
+.g{padding:11px 0;text-align:center;border-radius:8px;background:var(--painel);font-size:14px}
+.g:active,.g.sel{background:var(--vermelho);font-weight:700}
+.g.junto{background:var(--ouro);color:#101d33;font-weight:700}
+/* ---- CIFRA: a tela de quem está tocando ---- */
+.cifra-agora{font-size:12px;color:#7f9ac0;padding:2px 2px 8px}
+.cifra-agora b{color:var(--ouro)}
+/* NAO e' tela cheia: fica dentro da aba e rola junto com ela. Foi testado no
+   celular e e' o que o musico quer -- ele desliza e ve tudo, sem uma camada por
+   cima escondendo o resto do controle. */
+.cifra-quadro{display:flex;flex-direction:column;margin-top:8px}
+/* `display:flex` VENCE o atributo hidden — sem esta linha o quadro do PDF ficava
+   aberto o tempo todo e a aba Cifra aparecia como uma tela branca vazia. */
+.cifra-quadro[hidden]{display:none}
+/* o topo gruda: o botao de voltar e o seletor de tom seguem o musico enquanto
+   ele desliza a cifra, em vez de ficarem la em cima fora de alcance */
+.cifra-topo{position:sticky;top:0;z-index:7;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:9px 10px;background:#101d33;border:1px solid var(--borda);border-radius:9px}
+/* MODO COMPACTO: a barra do topo encolhe junto. O dedo continua alcançando —
+   os botões seguem com 30px de altura; o que sai é a folga em volta. */
+.compacto .cifra-topo{padding:4px 8px;gap:6px}
+.compacto .cifra-topo .cifra-nome{font-size:12px}
+.compacto .cifra-volta,.compacto .cifra-zoom button{padding:3px 9px}
+/* O "‹ Escolher outra" era o maior elemento da barra e roubava a linha inteira
+   do nome do louvor e do tom. Agora é só a seta, do tamanho do dedo (36px, como
+   os outros botões), e o nome do louvor fica com o espaço que é dele. */
+.cifra-volta{background:#16233c;border:1px solid var(--borda);color:#cfe0f5;border-radius:8px;
+             width:36px;height:36px;flex:0 0 36px;font-size:17px;font-weight:700;line-height:1;
+             display:flex;align-items:center;justify-content:center;padding:0}
+.cifra-nome{flex:1;min-width:0;font-size:12.5px;color:#9db3d6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* o PDF ocupa tudo: o leitor do próprio navegador dá zoom e rolagem, que é o
+   que o músico precisa para repetir um trecho sem depender de ninguém */
+.cifra-quadro iframe{flex:1;width:100%;border:0;background:#fff}
+/* CIFRA ABERTA: a folha SUBSTITUI a tela de escolha. Sem isto o quadro nascia
+   embaixo do seletor de instrumento, do afinador, da busca, do "no telão" e da
+   lista inteira — a bagunça que o Samuel apontou. Com a cifra aberta, some tudo
+   isso e fica só a folha e o "‹ voltar". */
+.aba[data-aba="cifra"].cifra-aberta > .inst-caixa,
+.aba[data-aba="cifra"].cifra-aberta > .bt-fila,
+.aba[data-aba="cifra"].cifra-aberta > #aba-afn,
+.aba[data-aba="cifra"].cifra-aberta > #afn-barra,
+.aba[data-aba="cifra"].cifra-aberta > .busca,
+.aba[data-aba="cifra"].cifra-aberta > #cifra-agora,
+.aba[data-aba="cifra"].cifra-aberta > #lista-cifras{display:none}
+/* AFINADOR ABERTO: mesma regra da cifra, pelo mesmo motivo. Ele nascia
+   espremido ENTRE o botão "Afinador" e o "Procurar cifra de outro louvor…",
+   com a lista inteira embaixo — o Samuel abriu e não entendeu o que era aquilo
+   tudo em volta. Agora o afinador toma a tela e tem o seu "‹ voltar". */
+.aba[data-aba="cifra"].afn-aberto > .inst-caixa,
+.aba[data-aba="cifra"].afn-aberto > .bt-fila,
+.aba[data-aba="cifra"].afn-aberto > .busca,
+.aba[data-aba="cifra"].afn-aberto > #cifra-agora,
+.aba[data-aba="cifra"].afn-aberto > #lista-cifras,
+.aba[data-aba="cifra"].afn-aberto > .cifra-quadro{display:none}
+/* ---- INSTRUMENTO: quadradinhos, escolhidos uma vez e guardados ---- */
+.inst-caixa{padding:10px 2px 4px}
+.inst-tit{font-size:12.5px;color:#9db3d6;margin-bottom:9px}
+.inst-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:7px}
+.inst{background:#131f36;border:1px solid var(--borda);border-radius:9px;padding:9px 6px;
+  text-align:center;color:#cfe0f5;font:inherit;cursor:pointer;line-height:1.3}
+.inst b{display:block;font-size:13px;font-weight:600}
+.inst small{display:block;font-size:9.5px;color:#7f9ac0;margin-top:2px}
+.inst.on{border-color:var(--ouro);background:#1b2941}
+.inst.on b{color:var(--ouro)}
+.inst-trocar{background:none;border:none;color:#7f9ac0;font-size:11.5px;text-decoration:underline;
+  padding:4px 2px;cursor:pointer}
+/* rolar sozinho: barra fina, gruda no topo junto com a cifra-topo */
+/* O `top` sai da MEDIDA da barra de cima, não de um número chutado. Era 52px
+   fixo, mas a barra do louvor cresce: o nome quebra linha, e ela ainda carrega
+   o tom e o A−/A+. Quando ela passava de 52px, a barra da rolagem grudava
+   ATRÁS dela (z-index menor) e aparecia pela metade — pior no modo compacto,
+   que é baixinho e sumia quase todo. Quem mede é o medirTopo() lá embaixo. */
+.auto-linha{position:sticky;top:var(--topo-h,52px);z-index:6;display:flex;align-items:center;gap:8px;
+  padding:7px 10px;background:#0d1a30;border:1px solid var(--borda);border-radius:9px;margin-top:6px}
+.auto-bt{background:#16233c;border:1px solid var(--borda);color:#cfe0f5;border-radius:8px;
+  padding:7px 13px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.auto-bt.on{background:var(--verde);color:#fff;border-color:var(--verde)}
+.auto-bt svg{width:11px;height:11px;fill:currentColor;margin-right:5px;vertical-align:-1px}
+.auto-lbl{font-size:10px;color:#7f9ac0}
+.auto-linha input[type=range]{flex:1;min-width:60px}
+/* ENCOLHER A BARRA: na estante o que vale é a cifra, não o controle dela.
+   Encolhida, some a régua de velocidade e o rótulo do botão — fica só o
+   ▶/⏸ (ele PRECISA continuar ali para parar a rolagem sem reabrir nada) e a
+   setinha de voltar. A escolha fica guardada no aparelho. */
+.auto-min{background:none;border:none;color:#7f9ac0;padding:4px 2px;margin-left:auto;
+  display:flex;align-items:center;flex:0 0 auto;cursor:pointer}
+.auto-min svg{width:13px;height:13px;fill:currentColor;transition:transform .18s}
+.auto-linha.mini{padding:2px 8px;gap:6px;margin-top:3px}
+.auto-linha.mini .auto-lbl,.auto-linha.mini input[type=range]{display:none}
+.auto-linha.mini .auto-bt{font-size:0;padding:4px 9px}
+.auto-linha.mini .auto-bt svg{margin-right:0;width:11px;height:11px}
+.auto-linha.mini .auto-min{padding:2px}
+.auto-linha.mini .auto-min svg{transform:rotate(180deg)}
+/* ---- a cifra desenhada, no lugar do PDF ---- */
+/* SEM overflow proprio: dois containers rolaveis aninhados travam a rolagem no
+   Safari do iPhone. Quem rola e' a pagina. */
+/* respiro embaixo: a última linha da cifra tem que sobrar da barra do iPhone,
+   senão ele rola até o fim e o verso final fica escondido */
+.folha{padding:12px 2px calc(34px + env(safe-area-inset-bottom));background:var(--fundo)}
+/* monoespacada de proposito: e' o que mantem o acorde em cima da silaba certa.
+   Com fonte proporcional o alinhamento vai embora e a cifra perde a serventia. */
+/* A folha desliza DE LADO só quando precisa (as pouquíssimas cifras que não
+   cabem nem encolhendo). overflow-y:hidden de propósito: com ele a rolagem
+   VERTICAL continua sendo a da página, e não se formam dois roladores no mesmo
+   sentido — que é o que trava no Safari do iPhone. */
+/* --enc é o encolhimento do MODO COMPACTO (a setinha da barra de rolagem).
+   Ele multiplica o tamanho que o músico escolheu no A+/A− em vez de substituir:
+   assim compactar e voltar devolve exatamente a letra que ele tinha, e o valor
+   guardado no aparelho continua sendo a escolha DELE, não a encolhida. */
+.folha pre{font-family:ui-monospace,Consolas,"Courier New",monospace;
+  font-size:calc(var(--cf,13px) * var(--enc,1));line-height:1.45;color:#e7edf7;
+  margin:0;white-space:pre;
+  overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+/* o tracinho do ritmo: fio de 1px no vão entre as letras, LARGURA ZERO para não
+   empurrar a grade monoespaçada (senão o acorde sai de cima da sílaba) */
+.folha .tr{display:inline-block;width:0;margin-right:-1px;border-left:1px solid rgba(245,215,110,.5);
+  height:1.05em;vertical-align:-0.2em}
+.folha .ac{color:var(--ouro);font-weight:700}
+.folha .no{color:#79c0ff;font-weight:700}
+/* a estrutura do louvor, destacada: Coro / Introducao / repeticao (#38/#44) */
+.folha .rot{color:var(--ouro);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.folha .intro{color:#79c0ff;font-style:italic}
+/* crédito do autor: discreto, fora do peso da letra */
+.folha .cred{color:#6d84a6;font-size:.82em;font-style:italic;letter-spacing:.02em}
+.folha .rep{color:var(--ouro);font-style:italic}
+.folha .cab{color:#7f9ac0;font-size:11.5px;margin:0 0 10px;line-height:1.5}
+.folha .cab b{color:var(--ouro)}
+.cifra-zoom{display:flex;gap:6px;align-items:center}
+/* o seletor de tom: dois botoes e o tom no meio, como o musico ja conhece */
+.tom-cx{display:flex;gap:4px;align-items:center;margin-left:auto}
+.tom-btn{background:#16233c;border:1px solid var(--ouro);color:var(--ouro);border-radius:8px;
+  padding:6px 14px;font-size:14px;font-weight:700;cursor:pointer;min-width:46px}
+/* o painel de tons, no formato que o musico ja conhece do Cifra Club */
+.tom-painel{background:#101d33;border:1px solid var(--borda);border-radius:10px;
+  padding:10px;margin:8px 0 4px;display:flex;flex-direction:column;gap:7px}
+.tom-linha{display:flex;gap:7px}
+.tom-linha button{flex:1;background:#1b2941;border:1px solid var(--borda);color:#cfe0f5;
+  border-radius:8px;padding:10px;font-size:13px;font-weight:600;cursor:pointer}
+.tom-grade{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.tom-op{background:#16233c;border:1px solid var(--borda);color:#cfe0f5;border-radius:8px;
+  padding:10px 2px;font-size:13px;font-weight:600;cursor:pointer}
+.tom-op.on{background:var(--ouro);color:#101d33;border-color:var(--ouro)}
+.tom-restaura{background:none;border:1px solid var(--borda);color:#9db3d6;border-radius:8px;
+  padding:9px;font-size:12.5px;cursor:pointer}
+.cifra-zoom button{background:#16233c;border:1px solid var(--borda);color:#cfe0f5;
+  border-radius:7px;width:30px;height:30px;font-size:15px;cursor:pointer}
+
+.lista-cab{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--suave);
+  font-weight:700;margin:2px 0 9px}
+.lista-dica{margin-top:12px;font-size:11.5px;line-height:1.5;color:#6f86a8;
+  padding:9px 11px;background:#101d33;border-left:3px solid var(--borda);border-radius:0 8px 8px 0}
+.lista-dica b{color:var(--ouro)}
+.fi{display:flex;align-items:center;gap:9px;padding:11px 13px;border-radius:9px;background:var(--painel);font-size:13.5px}
+.fi.atual{background:var(--azul);box-shadow:inset 3px 0 0 var(--ouro);font-weight:600}
+/* ESTA' NO AR JUNTO: nao e' o item "atual" da lista, mas esta' na tela AGORA,
+   ao lado dele. Antes ficava apagado como "ja' passou", e era isso que fazia a
+   marcacao de varios versiculos parecer confusa. */
+.fi.junto{background:#13294a;box-shadow:inset 3px 0 0 var(--ouro)}
+.fi.junto .fi-num{color:var(--ouro)}
+.fi.junto .rot::after{content:' · no ar';color:var(--ouro);font-size:11px;font-weight:600}
+.fi.ja{opacity:.45}
+.fi .rot{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fi .tirar{background:#2a1a1a;color:#e88;border-radius:7px;padding:6px 10px;font-size:13px;flex:none}
+/* ordem do culto: número discreto na frente, e o versículo em ouro para não se
+   confundir com o louvor agora que não há mais cabeçalho de grupo */
+.fi-num{flex:0 0 auto;min-width:1.4em;text-align:right;margin-right:7px;
+  font-size:11px;color:#6f86a8;font-variant-numeric:tabular-nums}
+.fi.atual .fi-num{color:var(--ouro)}
+.fi .rot.verso{color:var(--ouro)}
+.fi-grupo{font-size:10.5px;letter-spacing:1px;color:var(--ouro);font-weight:700;margin:10px 0 4px}
+/* O + guarda na Lista, e o resto da linha projeta. Ele operava tocando violao e
+   o dedo acertava o + sem querer: o louvor entrava na lista sozinho. Duas
+   medidas, e nenhuma mexe no desenho, que ele aprovou:
+   1. `margin-right` cria uma FAIXA MORTA na beirada da tela -- e' ali que o
+      polegar apoia, e agora encostar ali projeta (inofensivo) em vez de guardar;
+   2. o toque tem de COMECAR no + (ver `pressionouAdd` no script): dedo que cai
+      na linha e escorrega para o + nao guarda mais. */
+.item .add{margin-left:auto;margin-right:10px;background:var(--painel2);color:var(--ouro);
+  border-radius:8px;padding:8px 13px;font-size:15px;font-weight:700;flex:none;line-height:1;
+  transition:transform .08s}
+.item .add:active{transform:scale(.9);background:var(--azul);color:#fff}
+.tom{background:#a8570f;color:#fff;border-radius:5px;padding:1px 6px;font-size:11px;font-weight:700;margin-left:6px}
+
+/* o rodapé da grade de versículos: a leitura e a barra de marcar vários.
+   sticky porque ele nasce DEPOIS da grade: em Salmos 119 caía mil pixels
+   abaixo do que cabe na tela e o recurso simplesmente não existia.
+   sticky e NÃO fixed: dentro do <main>, que tem -webkit-overflow-scrolling,
+   o Safari do iPhone rebaixa position:fixed para absolute e isto sumiria. */
+.rodape-vers{position:sticky;bottom:0;z-index:4;margin-top:10px;box-shadow:0 -6px 12px #0a142699;
+  max-height:52vh;display:flex;flex-direction:column;
+  /* FUNDO SOLIDO. Ele nasceu transparente e ninguem via, porque o unico
+     conteudo que aparecia -- a leitura e o botao -- ja tem fundo proprio. Com a
+     tira de sugestao no ar, o cabecalho e os vaos entre os louvores ficavam
+     VAZADOS: a grade de numeros aparecia por tras da letra. So' apareceu na
+     foto; medida nenhuma pega isso. */
+  background:var(--fundo)}
+/* o texto do versículo, pra ele conferir ANTES de jogar no telão */
+/* TETO NA LEITURA. Ela nascia sem limite: um toque num versiculo longo
+   (Salmos, Isaias) enchia o rodape, e como o rodape e' sticky no pe' da tela
+   ele subia por cima da GRADE DE NUMEROS. O operador projetava um versiculo e
+   perdia a area de escolher os outros - "cobria toda a area de selecao e nao
+   podia escolher mais textos". Agora a leitura tem altura maxima e rola dentro
+   de si mesma; a grade continua alcancavel. */
+.leitura{padding:11px 13px;background:#101d33;border-left:3px solid var(--ouro);
+         border-radius:0 8px 8px 0;font-size:13.5px;line-height:1.55;color:#cfe0f5;
+         max-height:34vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.leitura b{color:var(--ouro)}
+/* A TIRA DE SUGESTAO PEDE 139px QUE ANTES NUNCA EXISTIAM (ela vivia escondida
+   por um defeito na chave). Com versiculo longo -- Ester 8:9, 504 letras -- o
+   rodape batia no teto de 52vh e o botao "Guardar na lista" caia 31px FORA da
+   tela, medido. A leitura ja rola dentro de si mesma, entao quem cede altura e'
+   ela: 34vh viram 20vh so' enquanto ha' louvor sugerido. */
+.rodape-vers.com-sug .leitura{max-height:20vh}
+.sug-cel{margin-top:10px}
+.sug-cel .sug-cab{font-size:11px;color:#6f86a8;letter-spacing:.5px;text-transform:uppercase;padding:0 4px 5px}
+.sug-cel .item{cursor:pointer}
+/* ---- CELULAR DEITADO ----------------------------------------------------
+   De pe', a tela e' alta e estreita: grade em cima, leitura embaixo. Deitado,
+   a mesma pilha ficava ridicula - a grade sobrava de lado e a leitura roubava
+   a altura, que e' justamente o que falta. Deitado, a leitura sai do pe' da
+   tela e vai para o LADO da grade, cada uma com a sua rolagem. */
+@media (orientation:landscape) and (max-height:560px){
+  /* #passo-vers guarda o cabecalho, a grade (#grade-vers) e o rodape da
+     leitura. Deitado ele vira duas colunas: numeros a esquerda, leitura a
+     direita. O cabecalho ocupa a linha inteira em cima. */
+  #passo-vers{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+  #passo-vers > .sec-vers{flex:0 0 100%}
+  #grade-vers{flex:1 1 52%;min-width:0;max-height:74vh;overflow-y:auto}
+  .rodape-vers{position:static;flex:1 1 40%;max-height:74vh;overflow-y:auto;margin-top:0;
+    box-shadow:none}
+  .leitura{max-height:none}
+  nav button{padding:7px 10px;font-size:12.5px}
+
+  /* DEITADO: APROVEITAR A LARGURA, e não esticar a mesma coluna.
+     Queixa dele: "se eu tombo o celular pra esquerda fica tudo errado, tudo
+     estranho... quero que ao virar o layout se reorganize, mais informação
+     lado a lado". Só a aba Bíblia tinha esse tratamento; as outras quatro
+     continuavam em coluna única, altas demais para uma tela de 560px. */
+
+  /* LOUVORES: a lista de resultados à esquerda, os slides do louvor escolhido
+     à direita. Deitado, era rolar a lista inteira para só então ver as telas. */
+  /* :not([hidden]) É OBRIGATÓRIO. A aba escondida usa o atributo `hidden`
+     (controle.html:1520), e `[hidden]{display:none}` do navegador tem
+     especificidade 0,1,0 — menor que a desta regra. Sem o :not, deitar o
+     celular mostrava TODAS as abas empilhadas de uma vez. */
+  .aba[data-aba="louvor"]:not([hidden]){display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+  .aba[data-aba="louvor"] > .busca{flex:0 0 100%}
+  .aba[data-aba="louvor"] > #lista{flex:1 1 44%;min-width:0;max-height:70vh;overflow-y:auto}
+  .aba[data-aba="louvor"] > #slides-louvor{flex:1 1 48%;min-width:0;max-height:70vh;
+    overflow-y:auto}
+
+  /* TELÃO: os blocos (cronômetro, relógio, telas, recado, fundos) empilhavam
+     um debaixo do outro. Deitado cabem dois por linha. */
+  .aba[data-aba="telao"]:not([hidden]){display:grid;grid-template-columns:1fr 1fr;
+    gap:10px;align-items:start}
+  .aba[data-aba="telao"] .bloco-tel:last-child{grid-column:1 / -1}
+
+  /* CIFRA deitada: quem ganha altura aqui é o botão de compactar, que agora
+     recolhe a prévia junto (pendência #10) — e vale em pé ou deitado.
+     ESCREVI uma regra aqui para esconder a prévia com a cifra aberta e ela
+     nascia MORTA: a prévia mora no <header> e as abas no <main>, então o
+     combinador de irmão (~) nunca as alcança. Fica o registro para eu não
+     tentar de novo. */
+
+  /* LISTA: a ordem do culto em duas colunas cabe inteira sem rolar. */
+  #fila-cel{column-count:2;column-gap:12px}
+  #fila-cel .fi{break-inside:avoid}
+}
+
+/* ---- marcar vários versículos e projetar numa tela só (como no computador) ---- */
+.sec-vers{display:flex;align-items:center;gap:8px;margin:14px 0 7px}
+.sec-vers .sec{margin:0;flex:1}
+.btn-juntar{background:#16233c;border:1px solid var(--borda);color:#cfe0f5;border-radius:8px;
+  padding:8px 12px;font-size:12.5px;font-weight:600;flex:none;white-space:nowrap}
+.btn-juntar.on{background:var(--ouro);color:#101d33;border-color:var(--ouro)}
+/* a tira do grupo que esta' no ar: um chip por versiculo, na ordem, com X */
+.grupo-ar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 2px 2px}
+.grupo-ar[hidden]{display:none}
+.grupo-ar .gr-cab{font-size:10.5px;letter-spacing:1px;text-transform:uppercase;
+  color:var(--ouro);font-weight:700;width:100%;margin-bottom:2px}
+.grupo-ar .chip{display:flex;align-items:center;gap:7px;background:#2a2313;
+  border:1px solid var(--ouro);color:var(--ouro);border-radius:999px;
+  padding:6px 6px 6px 12px;font-size:12.5px;font-weight:600}
+.grupo-ar .chip button{background:#3a3016;color:var(--ouro);border-radius:999px;
+  width:22px;height:22px;font-size:13px;line-height:1;flex:none}
+.grupo-ar .chip button:active{background:var(--ouro);color:#101d33}
+.grupo-ar .gr-dica{font-size:11.5px;color:var(--suave);width:100%;margin-top:2px}
+.barra-juntar{display:flex;gap:7px;padding:9px 10px;background:#101d33;border-top:1px solid var(--borda)}
+/* `display:flex` VENCE o atributo hidden — sem esta linha a barra ficava
+   aparecendo fora do modo de marcar */
+.barra-juntar[hidden]{display:none}
+/* o botão VISÍVEL de guardar na lista: aparece quando um versículo está aberto,
+   dourado como a marca que ele deixa no número */
+.bj-guardar{width:100%;margin-top:8px;background:#2a2313;border:1px solid var(--ouro);
+  color:var(--ouro);border-radius:9px;padding:11px;font-size:13.5px;font-weight:700}
+.bj-guardar:active{background:#3a3016}
+.bj-guardar[hidden]{display:none}
+.bj-limpar{background:var(--painel2);color:var(--txt);border-radius:9px;padding:11px 14px;
+  font-size:12.5px;font-weight:600;flex:none}
+.bj-ok{flex:1;background:var(--verde);color:#fff;border-radius:9px;padding:11px 10px;
+  font-size:14px;font-weight:700}
+.bj-ok:disabled{background:#22314c;color:#6f86a8}
+.sec{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--suave);
+  font-weight:700;margin:14px 0 7px}
+.slide{padding:12px 14px;border-radius:10px;background:var(--painel);font-size:13.5px;line-height:1.45}
+.slide.sel{background:var(--azul);font-weight:600}
+.slide b{color:var(--ouro);font-size:11px;letter-spacing:1px;display:block;margin-bottom:3px}
+
+/* ---- barra de baixo: o que mais se usa ---- */
+footer{background:linear-gradient(180deg,#131f33,#0e1830);border-top:1px solid var(--borda);
+  padding:9px 10px calc(9px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:7px}
+.navs{display:flex;gap:6px}
+.navs button{flex:1;padding:12px 0;border-radius:10px;background:var(--azul);font-size:14px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;gap:6px}
+.navs button:active{background:#1a5a96;transform:scale(.98)}
+.navs .prox{flex:1.4;background:var(--verde)}
+.navs .prox:active{background:#37a066}
+.extras{display:flex;gap:6px}
+.extras button{flex:1;padding:9px 0;border-radius:9px;background:var(--painel2);font-size:11.5px;font-weight:600}
+.extras button:active{background:#26375a}
+.extras .frio.on{background:var(--ouro);color:#1a1a1a}
+/* O A−, o tamanho e o A+ formam UM grupo, e o olho precisa ver isso: eles
+   ficam colados e dividem entre si o espaço de um botão e meio. Os dois de
+   letra são quadrados (o dedo acerta), e o do meio é o mostrador — por isso
+   ele é que ganha a folga. Sem agrupar, cinco botões soltos numa tela de
+   celular viram cinco tirinhas onde não se acerta nenhuma. */
+.extras .grupo-tam{flex:1.5;display:flex;gap:2px;min-width:0}
+.extras .grupo-tam button{flex:none;width:38px;border-radius:9px 2px 2px 9px}
+.extras .grupo-tam button:last-child{border-radius:2px 9px 9px 2px}
+.extras .grupo-tam .tam{flex:1;min-width:0;border-radius:2px;font-size:11px;
+  color:var(--suave);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.extras .grupo-tam .tam.on{color:var(--ouro)}
+.off{position:fixed;inset:0;background:#0b1526f2;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:14px;z-index:20;padding:30px;text-align:center}
+.off.oculto{display:none}
+.off h2{font-size:19px;color:var(--ouro)}
+.off p{font-size:14px;color:var(--suave);line-height:1.6;max-width:34ch}
+
+/* ---- ABA TELÃO: o que o computador faz, feito daqui ---- */
+.linha-topo{display:flex;align-items:center;gap:10px}
+.linha-topo .estado{flex:1;min-width:0}
+/* ligar o telão é a ação mais pesada da tela: fica verde quando está desligado
+   (convite) e discreta quando já está ligado (aí o que importa é o "parar") */
+.liga{flex:none;background:#1d7a45;color:#fff;border-radius:9px;padding:8px 13px;
+  font-size:12px;font-weight:700;letter-spacing:.3px;white-space:nowrap}
+.liga.on{background:#33203a;color:#ffb4b4;border:1px solid #6b2c3c}
+.liga:active{transform:scale(.96)}
+.bloco-tel{background:var(--painel);border:1px solid var(--borda);border-radius:12px;
+  padding:12px;margin-top:10px}
+.bt-tit{font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--ouro);
+  font-weight:700;margin-bottom:10px}
+.bt-tit small{display:block;text-transform:none;letter-spacing:0;font-size:10.5px;
+  color:#7f9ac0;font-weight:500;margin-top:3px}
+.bt-fila{display:flex;gap:7px;margin-top:9px}
+.bt{flex:1;background:var(--painel2);color:var(--txt);border-radius:9px;padding:12px 6px;
+  font-size:13px;font-weight:600}
+.bt.verde{background:#1d7a45;color:#fff}
+.bt.vermelho{background:#7a2233;color:#ffd9d9}
+.bt:active{transform:scale(.97)}
+.dica-tel{font-size:11px;color:#7f9ac0;margin-top:9px;text-align:center}
+.bt-atalhos{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.bt-min{flex:1;min-width:62px;background:#16233c;border:1px solid var(--borda);color:#cfe0f5;
+  border-radius:8px;padding:9px 4px;font-size:12px;font-weight:600}
+.bt-min.on{border-color:var(--ouro);color:var(--ouro)}
+/* o −/+ do celular segue o mesmo desenho do computador: a unidade colada no
+   número, e a caixa da mesma altura dos botões ao lado */
+.min-linha{display:flex;align-items:center;gap:5px;background:#0c1830;border:1px solid var(--borda);
+  border-radius:10px;padding:0 5px;height:44px;box-sizing:border-box;width:fit-content}
+.min-linha input{width:52px;text-align:right;border:none;background:transparent;color:var(--txt);
+  font-size:17px;font-weight:700;padding:0;-moz-appearance:textfield;font-family:inherit}
+.min-linha input::-webkit-outer-spin-button,.min-linha input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.min-b{width:34px;height:34px;flex:0 0 34px;border-radius:8px;background:#16233c;color:#cfe0f5;
+  font-size:19px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center}
+.min-b:active{background:#22385a}
+.min-un{font-size:12px;color:var(--ouro);font-weight:600;white-space:nowrap;margin-right:3px}
+.campo{width:100%;margin-top:9px;padding:12px 13px;border-radius:10px;border:1px solid var(--borda);
+  background:#0c1830;color:#fff;font-size:16px;font-family:inherit}
+textarea.campo{line-height:1.4;resize:vertical}
+.grade-fundos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:7px}
+.fcard{background:#0c1830;border:1px solid var(--borda);border-radius:9px;overflow:hidden;
+  cursor:pointer;position:relative;padding:0}
+.fcard img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#000}
+/* fundo que o operador acrescentou: a imagem dele não trafega (é embutida e
+   pesada), então o cartão mostra só o nome — e escolher funciona igual */
+.fcard .sem{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:16/9;
+  background:#101d33;color:#5f7599;font-size:10.5px}
+.fcard span.rot{display:block;padding:5px 6px;font-size:10.5px;color:#a9bcd8;line-height:1.25;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcard.espera{border-color:var(--ouro)}
+.fcard .estrela{position:absolute;top:4px;right:5px;font-size:11px;color:var(--ouro);
+  text-shadow:0 1px 3px #000}
+.fcard:active{transform:scale(.97)}
+</style></head>
+<body>
+<header>
+  <!-- LIGAR E DESLIGAR O TELÃO DAQUI. Antes só o computador abria a projeção, e
+       quem está ao lado do telão tinha que atravessar a igreja no meio do culto
+       para apertar um botão. Fica na mesma linha do "AO VIVO" porque é a mesma
+       pergunta: o telão está ligado? -->
+  <div class="linha-topo">
+    <div class="estado" id="estado"><span class="pt"></span><span id="est-txt">Conectando…</span></div>
+    <button class="liga" id="liga">Abrir telão</button>
+  </div>
+  <div class="previa" id="previa"><iframe id="pv" src="projecao.html?previa=1" scrolling="no"></iframe></div>
+  <div class="previa-dica" id="previa-dica">toque aqui para recolher a prévia</div>
+  <div class="agora" id="agora">—</div>
+</header>
+
+<nav>
+  <button class="on" data-aba="louvor">Louvores</button>
+  <button data-aba="biblia">Bíblia</button>
+  <button data-aba="slides">Slides</button>
+  <button data-aba="lista" id="aba-lista">Lista</button>
+  <button data-aba="telao" id="aba-telao">Telão</button>
+  <button data-aba="cifra" id="aba-cifra" hidden>Cifra</button>
+</nav>
+
+<main>
+  <!-- LOUVORES -->
+  <div class="aba" data-aba="louvor">
+    <div class="busca"><input id="q" placeholder="Número, nome ou trecho da letra…" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="off"></div>
+    <div class="lista" id="lista"></div>
+    <div id="slides-louvor"></div>
+  </div>
+  <!-- LISTA DE PROJEÇÃO — o grupo de louvor monta a ordem do culto daqui.
+       Ele disse que isto importa MAIS que controlar a projeção: quem canta
+       precisa dizer o que vai ser cantado, sem pedir para o operador. -->
+  <div class="aba" data-aba="lista" hidden>
+    <div class="lista-cab">Ordem do culto</div>
+    <div class="lista" id="fila-cel"></div>
+    <div class="lista-dica">Toque num item para projetar. Guarde louvores pelo <b>+</b> na aba Louvores,
+      e versículos segurando o dedo no número. Para vários versículos numa tela só,
+      use <b>Marcar vários</b> na aba Bíblia.</div>
+  </div>
+  <!-- CIFRA — a tela do músico. Ela é INDEPENDENTE de propósito: ele repete um
+       coro, volta um refrão, procura outro louvor, e nada disso mexe no telão.
+       O que a projeção está mostrando aparece só como referência discreta. -->
+  <div class="aba" data-aba="cifra" hidden>
+    <div class="inst-caixa" id="inst-caixa">
+      <div class="inst-tit">Qual instrumento você toca?</div>
+      <div class="inst-grade" id="inst-grade"></div>
+    </div>
+    <!-- O AFINADOR mora aqui, junto da cifra, porque é aqui que o músico está.
+         O microfone só abre em endereço seguro (https), então o botão leva para
+         a segunda porta do Sistema. O pacote do afinador é baixado UMA VEZ,
+         quando ele pede — quem só quer ler a cifra não carrega nada disso. -->
+    <div class="bt-fila" style="margin:0 0 8px"><button class="bt" id="bt-afinador">
+      <span style="font-weight:700">Afinador</span></button></div>
+    <div class="cifra-topo" id="afn-barra" hidden style="margin:0 0 8px">
+      <button class="cifra-volta" id="afn-volta" title="Voltar" aria-label="Voltar">‹</button>
+      <span class="cifra-nome">Afinador</span>
+    </div>
+    <div class="aba-afn" id="aba-afn" hidden></div>
+    <div class="busca"><input id="qc" placeholder="Procurar cifra de outro louvor…" autocomplete="off"></div>
+    <div class="cifra-agora" id="cifra-agora"></div>
+    <div class="lista" id="lista-cifras"></div>
+    <div class="cifra-quadro" id="cifra-quadro" hidden>
+      <div class="cifra-topo" id="cifra-topo-linha">
+        <button class="cifra-volta" id="cifra-volta" title="Escolher outra cifra" aria-label="Escolher outra cifra">‹</button>
+        <span class="cifra-nome" id="cifra-nome"></span>
+        <span class="tom-cx" id="tom-cx"></span>
+        <span class="cifra-zoom"><button id="cf-menos" title="Letra menor">A−</button><button id="cf-mais" title="Letra maior">A+</button></span>
+      </div>
+      <!-- ROLAR SOZINHO: a folha desliza enquanto o músico toca, sem tirar a mão
+           do instrumento. Fica na barra que gruda no topo, então continua ao
+           alcance mesmo com a cifra rolada. -->
+      <div class="auto-linha" id="auto-linha">
+        <button class="auto-bt" id="auto-bt" aria-label="Rolar sozinho"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Rolar</button>
+        <span class="auto-lbl">devagar</span>
+        <input type="range" id="auto-vel" min="1" max="10" value="3" aria-label="Velocidade">
+        <span class="auto-lbl">rápido</span>
+        <button class="auto-min" id="auto-min" title="Encolher a barra" aria-label="Encolher a barra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14l5-5 5 5z"/></svg></button>
+      </div>
+      <div class="folha" id="folha"></div>
+    
+    </div>
+  </div>
+  <!-- TELÃO — o que o computador tem e o celular não tinha: cronômetro, relógio,
+       recado e fundos. Foi pedido nome por nome. Tudo aqui é ORDEM para o
+       computador: ele é quem projeta, o celular só manda. -->
+  <div class="aba" data-aba="telao" hidden>
+    <div class="bloco-tel">
+      <div class="bt-tit">Cronômetro</div>
+      <div class="min-linha">
+        <button class="min-b" id="t-menos">−</button>
+        <input type="number" id="t-min" min="1" max="600" value="5" inputmode="numeric">
+        <span class="min-un" id="t-un">min</span>
+        <button class="min-b" id="t-mais">+</button>
+      </div>
+      <input type="text" id="t-rotulo" class="campo" placeholder="Rótulo (ex.: Oração)" value="Oração">
+      <div class="bt-fila">
+        <button class="bt verde" id="t-iniciar">Iniciar</button>
+        <button class="bt" id="t-pausar">Pausar</button>
+        <button class="bt vermelho" id="t-parar">Parar</button>
+      </div>
+      <div class="bt-atalhos"><button class="bt-min" data-min="3">3 min</button><button class="bt-min" data-min="5">5 min</button><button class="bt-min" data-min="10">10 min</button><button class="bt-min" data-min="15">15 min</button></div>
+    </div>
+
+    <div class="bloco-tel">
+      <div class="bt-tit">Relógio</div>
+      <div class="bt-fila"><button class="bt verde" id="t-relogio">Projetar o relógio</button></div>
+    </div>
+
+    <!-- As últimas coisas que só existiam no computador. Ele pediu que o celular
+         alcançasse TODAS as funções — quem opera ao lado do telão precisa poder
+         trocar o estilo e apagar a tela sem atravessar a igreja. -->
+    <div class="bloco-tel">
+      <div class="bt-tit">Telas</div>
+      <div class="bt-fila">
+        <button class="bt" id="t-estilo">Trocar estilo</button>
+        <button class="bt" id="t-preto">Tela preta</button>
+      </div>
+      <div class="bt-fila">
+        <button class="bt" id="t-anim">Animação das CIAS</button>
+      </div>
+      <p class="dica-tel" id="t-estilo-nome">—</p>
+    </div>
+
+    <div class="bloco-tel">
+      <div class="bt-tit">Recado no telão</div>
+      <input type="text" id="t-titulo" class="campo" placeholder="Título (ex.: ATENÇÃO)">
+      <textarea id="t-texto" class="campo" rows="3" placeholder="Uma linha por linha da tela."></textarea>
+      <div class="bt-atalhos" id="t-prontos"></div>
+      <div class="bt-fila"><button class="bt verde" id="t-projetar">Projetar o recado</button></div>
+    </div>
+
+    <div class="bloco-tel">
+      <div class="bt-tit">Fundos <small>toque para projetar · segure para virar tela de espera</small></div>
+      <div class="grade-fundos" id="t-fundos"><div class="vazio">Ligue o computador para ver os fundos.</div></div>
+    </div>
+  </div>
+  <!-- BÍBLIA -->
+  <div class="aba" data-aba="biblia" hidden>
+    <div class="trilha" id="trilha" hidden></div>
+    <div id="passo-livro">
+      <div class="busca"><input id="qb" placeholder="Livro…" autocomplete="off"></div>
+      <div class="lista" id="livros"></div>
+    </div>
+    <div id="passo-cap" hidden></div>
+    <div id="passo-vers" hidden></div>
+  </div>
+  <!-- SLIDES -->
+  <div class="aba" data-aba="slides" hidden>
+    <div class="vazio" id="sl-vazio">Abra uma apresentação no computador; ela aparece aqui.</div>
+    <div class="grid" id="sl-grade"></div>
+  </div>
+</main>
+
+<footer>
+  <div class="navs">
+    <button id="ant">‹ Voltar</button>
+    <button class="prox" id="prox">Avançar ›</button>
+  </div>
+  <div class="extras">
+    <button id="espera">Tela de espera</button>
+    <button class="frio" id="frio">Congelar</button>
+    <!-- O RÓTULO DO TAMANHO, que só existia no computador. Sem ele o operador
+         tocava o A+ e não via nada mudar: 8% numa prévia de dois centímetros é
+         invisível, e a conclusão era "não funciona". Ele também é BOTÃO —
+         toca e volta ao padrão, como no computador. -->
+    <span class="grupo-tam">
+      <button id="menor">A−</button>
+      <button id="tam" class="tam">Padrão</button>
+      <button id="maior">A+</button>
+    </span>
+  </div>
+</footer>
+
+<div class="off oculto" id="off">
+  <h2>Sem conexão com o computador</h2>
+  <p>Confira se o celular e o computador estão na mesma rede — o hotspot do celular ou o wi-fi da igreja.</p>
+  <p id="off-url"></p>
+</div>
+
+<script src="dados/louvores.js"></script>
+<script src="dados/biblia.js"></script>
+<script src="dados/repetidos.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const LOUVORES = window.LOUVORES || [], BIBLIA = window.BIBLIA || {livros:{},ordem:[]};
+/* UMA VERSAO SO' (ordem dele, 09/10/2026): o mesmo louvor com numero antigo e
+   avulso aparece UMA vez, com os numeros juntos ("69   9990   AV"), e a copia
+   sempre abre a PRINCIPAL -- a que tem as correcoes. Mesma regra do app.js. */
+const PRINC = {}, IRMAS = {};
+(function () {
+  const ch = s => (s.num || '') + '|' + s.titulo + '|' + ((s.slides[0] && s.slides[0].linhas[0]) || '');
+  const por = {}, m = window.REPETIDOS || {};
+  LOUVORES.forEach((s, i) => { por[ch(s)] = i; });
+  Object.keys(m).forEach(k => {
+    const i = por[k], p = por[m[k]];
+    if (i === undefined || p === undefined || i === p) return;
+    PRINC[i] = p; (IRMAS[p] = IRMAS[p] || []).push(i);
+  });
+})();
+function daVez(i) { return PRINC[i] === undefined ? i : PRINC[i]; }
+function numerosLouvor(i) {
+  const s = LOUVORES[i]; if (!s) return '';
+  const p = daVez(i), g = [p].concat(IRMAS[p] || []).map(j => LOUVORES[j]).filter(Boolean);
+  if (g.length < 2) return s.num || '';
+  const ordem = { 'Coletânea Antiga': 1, 'Avulsos 2018': 2 };
+  const ns = g.sort((a, b) => (ordem[a.col] || 0) - (ordem[b.col] || 0)).map(o => o.num).filter(Boolean);
+  return ns.filter((x, k) => ns.indexOf(x) === k).join(' ');
+}
+let livroSel = null, capSel = null, louvorSel = -1, falhas = 0;
+/* acabou de digitar na busca? entao a lista volta para o topo do que achou, em
+   vez de continuar parada no louvor que esta' no ar */
+let digitando = false;
+/* o toque comecou no botao + ? so' guarda na Lista se sim */
+let pressionouAdd = false;
+/* marcar vários versículos (aba Bíblia). Declarados aqui em cima porque a
+   primeira leitura do estado chega antes de o resto do arquivo rodar. */
+let modoJuntar = false;      // toque MARCA em vez de projetar
+let escolhidos = [];         // [{livro,cap,v}] na ordem em que foram tocados
+let ultimoVerso = null;      // o versículo aberto na leitura, alvo do botão Guardar
+let ultimaFila = [];         // a Lista de Projeção como o computador publicou
+let juntosNoAr = new Set();  // chaveV dos versículos MARCADOS na lista do computador
+let juntosTxt = null;        // o mesmo conjunto em texto, só para não repintar à toa
+let juntosMeuAte = 0;        // até quando o meu toque manda na pintura
+
+const semAcento = t => (t||'').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Diz se o comando chegou ao servidor. Quem manda muitos seguidos (projetar os
+// versiculos juntos) precisa saber disso E precisa esperar um antes do outro:
+// a ordem na fila do servidor e' a ordem em que o computador executa, e ela
+// decide a ordem dos versiculos na tela.
+async function mandar(cmd, extra) {
+  try {
+    await fetch('/api/comando', {method:'POST', body: JSON.stringify(Object.assign({cmd}, extra||{}))});
+    return true;
+  } catch(e) { return false; }
+}
+async function enviar(cmd, extra) {
+  if (await mandar(cmd, extra) && navigator.vibrate) navigator.vibrate(12);
+}
+
+/* ---------- estado vindo do computador ---------- */
+let slidesN = -1;              // quantos slides o computador tem (-1 = ainda não sei)
+let congelandoAgora = 0;       // trava curta para o botão Congelar não piscar
+
+const TITULO_OFF = 'Sem conexão com o computador';
+function mostrarOffline(msg) {
+  const o = $('#off'); if (!o) return;
+  // sempre repõe o título certo: se ficasse com o texto do sustinho da abertura,
+  // toda queda de rede depois mandava o operador olhar o computador, que está bom
+  const t = o.querySelector('h2'); if (t) t.textContent = msg || TITULO_OFF;
+  o.classList.remove('oculto');
+}
+
+/* acende no celular o louvor e o slide que estão no telão, mesmo quando quem
+   avançou foi o computador ou a Lista de Projeção */
+function acompanhar(e) {
+  if (typeof e.louvor === 'number' && e.louvor >= 0 && e.louvor !== louvorSel) {
+    louvorSel = e.louvor;
+    listarLouvores($('#q').value);
+    mostrarSlides(e.louvor);
+  }
+  const sl = $('#slides-louvor');
+  if (sl) [...sl.querySelectorAll('.slide')].forEach((d, k) => d.classList.toggle('sel', k === e.slide));
+  const gr = $('#sl-grade');
+  if (gr) [...gr.querySelectorAll('.g')].forEach((d, k) => d.classList.toggle('sel', k === e.slidepp));
+}
+
+async function ouvir() {
+  try {
+    const r = await fetch('/api/estado').then(r => r.json());
+    // quem responde aqui é o servidor Python, que fica de pé mesmo se a tela do
+    // computador travar ou for fechada. Se ela parou de publicar, isto aqui é
+    // notícia velha — melhor avisar do que deixar o celular mentindo "AO VIVO".
+    if (r.idade > 5) { falhas = 0; mostrarOffline('O computador parou de responder'); return; }
+    falhas = 0; $('#off').classList.add('oculto');
+    const e = r.estado || {};
+    $('#agora').textContent = e.agora || '—';
+    const b = $('#estado');
+    b.className = 'estado' + (e.congelado ? ' frio' : (e.projetando ? ' vivo' : ''));
+    $('#est-txt').textContent = e.congelado ? 'CONGELADO — o telão não muda'
+      : (e.projetando ? 'AO VIVO NO TELÃO' : 'Projeção fechada');
+    // por ~2,5s depois do toque, o botão manda em si mesmo: o estado que chega
+    // ainda é anterior ao comando e faria o botão piscar de volta
+    if (Date.now() - congelandoAgora > 2500) $('#frio').classList.toggle('on', !!e.congelado);
+    // mesmo trato para o tamanho da letra: por ~2,5s depois do meu toque o
+    // rótulo daqui manda, porque o estado que chega ainda é de antes do
+    // comando. Passado esse tempo, quem manda é o computador — assim o celular
+    // acompanha também quando quem mexeu no A+ foi quem está no teclado.
+    // avisos calculados pelo computador (próximo culto, ceia, vigília…)
+    pintarAvisos(e.avisos);
+    if (typeof e.escala === 'number' && Date.now() - escalaMinha > 2500
+        && Math.abs(e.escala - escala) > 0.001) { escala = e.escala; pintarTam(); }
+    // PRESERVA o 'mini': este className é reescrito a cada 900ms, e antes ele
+    // apagava o recolhimento que o operador tinha feito com o dedo — a prévia
+    // voltava sozinha logo depois de ele mandar recolher.
+    $('#previa').className = 'previa'
+      + (e.congelado ? ' frio' : (e.projetando ? ' vivo' : ''))
+      + ($('#previa').classList.contains('mini') ? ' mini' : '');
+    // projeção fechada: apagar o rodapé em vez de deixar o operador apertando à toa
+    document.querySelector('footer').classList.toggle('fechado', !e.projetando);
+    // aceita ZERO: sem isto a grade de slides nunca era limpa quando a
+    // apresentação saía, e sobravam botões que não faziam mais nada
+    const ns = +(e.slides || 0);
+    if (ns !== slidesN) { slidesN = ns; montarSlides(ns); }
+    acompanhar(e); pistaDoTelao(e); pintarFila(e); pintarTelao(e);
+  } catch (err) {
+    if (++falhas > 4) mostrarOffline();     // aqui é rede mesmo: título padrão
+  }
+}
+setInterval(ouvir, 900); ouvir();
+
+/* ---------- ABA TELÃO ----------
+   Cronômetro, relógio, recado e fundos, do jeito que o computador faz. Cada
+   toque aqui é uma ORDEM: quem projeta continua sendo o computador, e é por
+   isso que o que aparece na tela é sempre o estado que ELE publicou, nunca um
+   palpite do celular. */
+let telaoAgora = 0;      // trava curta depois do toque, como a do Congelar
+function pintarTelao(e) {
+  // o botão de ligar/desligar
+  const lg = $('#liga');
+  if (lg && Date.now() - telaoAgora > 2500) {
+    lg.classList.toggle('on', !!e.projetando);
+    lg.textContent = e.projetando ? 'Fechar telão' : 'Abrir telão';
+  }
+  // o cronômetro que está correndo lá
+  const t = e.timer || {};
+  const bp = $('#t-pausar');
+  if (bp) bp.textContent = t.parado ? 'Retomar' : 'Pausar';
+  // qual estilo está no ar agora
+  const en = $('#t-estilo-nome');
+  if (en && e.estilo) en.textContent = 'No telão: ' + (e.estilo === 'mapa' ? 'Estilo Mapa-múndi' : 'Estilo Padrão');
+  // os fundos
+  pintarFundos(e.fundos);
+}
+let fundosTxt = null;
+function pintarFundos(lista) {
+  if (!lista) return;
+  const txt = JSON.stringify(lista);
+  if (txt === fundosTxt) return;          // não repinta à toa (o dedo perde o alvo)
+  fundosTxt = txt;
+  const g = $('#t-fundos'); if (!g) return;
+  g.innerHTML = '';
+  if (!lista.length) { g.innerHTML = '<div class="vazio">Nenhum fundo.</div>'; return; }
+  lista.forEach((f, i) => {
+    const c = document.createElement('button');
+    c.className = 'fcard' + (f.e ? ' espera' : '');
+    c.innerHTML = (f.a ? '<img src="' + f.a + '" alt="" loading="lazy">'
+                       : '<span class="sem">sem miniatura</span>') +
+                  (f.e ? '<span class="estrela">★</span>' : '') +
+                  '<span class="rot">' + (f.n || '') + '</span>';
+    // toque = projeta. Segurar = vira a tela de espera, que é o mesmo gesto do
+    // "segure para guardar" que ele já usa no versículo.
+    let seg = null, segurou = false;
+    const soltar = () => { clearTimeout(seg); seg = null; };
+    c.addEventListener('touchstart', () => { segurou = false;
+      seg = setTimeout(() => { segurou = true; enviar('espera', { i });
+        if (navigator.vibrate) navigator.vibrate(30); }, 550); }, { passive: true });
+    c.addEventListener('touchend', soltar); c.addEventListener('touchmove', soltar);
+    c.onclick = () => { if (segurou) { segurou = false; return; } enviar('fundo', { i }); };
+    g.appendChild(c);
+  });
+}
+// ---- cronômetro do celular (mesmo desenho do computador) ----
+function unidadeMin() {
+  const v = +($('#t-min').value) || 5, u = $('#t-un');
+  if (!u) return;
+  if (v < 60) { u.textContent = 'min'; return; }
+  const h = Math.floor(v / 60), m = v % 60;
+  u.textContent = 'min · ' + (m ? h + 'h' + String(m).padStart(2, '0')
+                                : h + (h === 1 ? ' hora' : ' horas'));
+}
+// o passo cresce sozinho, igual ao do computador: ninguém marca duas horas de
+// minuto em minuto
+function passoMin(v, s) {
+  const p = v >= 180 ? 30 : v >= 60 ? 15 : v >= 20 ? 5 : 1;
+  return Math.max(1, Math.min(600, s > 0 ? v + p : v - (v - p >= 1 ? p : v - 1)));
+}
+$('#t-mais').onclick  = () => { $('#t-min').value = passoMin(+$('#t-min').value || 5, +1); unidadeMin(); };
+$('#t-menos').onclick = () => { $('#t-min').value = passoMin(+$('#t-min').value || 5, -1); unidadeMin(); };
+$('#t-min').oninput = unidadeMin;
+[...document.querySelectorAll('.bt-min')].forEach(b => {
+  b.onclick = () => { $('#t-min').value = b.dataset.min; unidadeMin(); };
+});
+$('#t-iniciar').onclick  = () => enviar('timer', { min: +$('#t-min').value || 5, rotulo: $('#t-rotulo').value });
+$('#t-pausar').onclick   = () => enviar('timerpausar');
+$('#t-parar').onclick    = () => enviar('timerparar');
+$('#t-relogio').onclick  = () => enviar('relogio');
+$('#t-estilo').onclick   = () => enviar('estilo');
+$('#t-preto').onclick    = () => enviar('preto');
+$('#t-anim').onclick     = () => enviar('anim');
+$('#t-projetar').onclick = () => enviar('texto', { titulo: $('#t-titulo').value, corpo: $('#t-texto').value });
+unidadeMin();
+// recados prontos, os mesmos do computador
+/* RESERVA, para quando o computador estiver fora do ar. Os avisos de verdade
+   vêm dele prontos (campo `avisos` do estado), porque quatro deles — Próximo
+   culto, Cultos da semana, Ceia e Vigília — são calculados da agenda da igreja,
+   que só existe lá. Manter a agenda escrita nos dois lugares era garantia de
+   desencontro. */
+const PRONTOS = [
+  ['Silêncio e oração', 'MOMENTO DE ORAÇÃO', 'Pedimos silêncio e reverência.'],
+  ['Bem-vindos', 'SEJAM BEM-VINDOS', 'A paz do Senhor!'],
+  ['Celular', 'ATENÇÃO', 'Por favor, desligue ou silencie o celular.'],
+  ['Aniversariantes', 'ANIVERSARIANTES', 'Vamos orar pelos irmãos que fazem aniversário nesta semana.'],
+];
+let avisosTxt = null;             // não redesenha os botões a cada 900ms à toa
+function pintarAvisos(lista) {
+  const c = $('#t-prontos'); if (!c) return;
+  const usar = (lista && lista.length) ? lista.map(a => [a.n, a.t, a.c]) : PRONTOS;
+  const txt = usar.map(x => x[0]).join('|');
+  if (txt === avisosTxt) return;
+  avisosTxt = txt; c.innerHTML = '';
+  usar.forEach(([rot, tit, corpo]) => {
+    const b = document.createElement('button'); b.className = 'bt-min'; b.textContent = rot;
+    b.onclick = () => {
+      $('#t-titulo').value = tit; $('#t-texto').value = corpo;
+      // ele preenchia e não via nada acontecer: o campo fica acima, fora da
+      // vista, quando a fileira de atalhos foi rolada até aqui.
+      $('#t-titulo').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
+    c.appendChild(b);
+  });
+}
+(() => {
+  pintarAvisos(null);
+})();
+// ligar e desligar o telão
+$('#liga').onclick = () => {
+  const ligado = $('#liga').classList.contains('on');
+  telaoAgora = Date.now();
+  $('#liga').classList.toggle('on', !ligado);
+  $('#liga').textContent = ligado ? 'Abrir telão' : 'Fechar telão';
+  enviar(ligado ? 'fecharprojecao' : 'abrirprojecao');
+};
+
+/* ---------- LISTA DE PROJEÇÃO no celular ----------
+   Ver o que está montado e acrescentar. O grupo de louvor precisa dizer o que
+   vai ser cantado sem depender de quem opera o computador. */
+function pintarFila(e) {
+  const fila = e.fila || [];
+  ultimaFila = fila;          // a aba Bíblia usa para saber o que já está marcado
+  lerJuntosDaFila(fila);
+  pintarGrupoAr();            // a tira "no ar juntos" acompanha a lista
+  const c = $('#fila-cel'); if (!c) return;
+  c.innerHTML = '';
+  if (!fila.length) {
+    c.innerHTML = '<div class="vazio">A lista está vazia.</div>';
+    return;
+  }
+  fila.forEach((it, i) => {
+    // Sem cabeçalho de grupo, igual ao computador: a lista é a ORDEM DO CULTO
+    // e o cabeçalho picava a ordem a cada troca de louvor para versículo.
+    const pos = typeof e.pos === 'number' ? e.pos : -1;
+    /* VERSICULO MARCADO NAO E' VERSICULO QUE JA' PASSOU. Marcando dois para
+       aparecerem juntos, so' UM e' a posicao atual -- o outro ficava antes dela
+       e a lista o apagava, como se ja' tivesse sido projetado. Mas ele esta' na
+       tela AGORA. Quem tem `on` esta' no ar junto: nunca apaga. */
+    const noAr = it.on === true;
+    const jaFoi = pos >= 0 && i < pos && !noAr;   // já passou = antes do que está no ar
+    const d = document.createElement('div');
+    d.className = 'fi' + (i === pos ? ' atual' : '') +
+                  (noAr && i !== pos ? ' junto' : '') + (jaFoi ? ' ja' : '');
+    d.innerHTML = '<span class="fi-num">' + (i + 1) + '</span>' +
+                  '<span class="rot' + (it.tipo === 'louvor' ? '' : ' verso') + '">' +
+                  (it.tipo === 'louvor' ? '♪ ' : '') +
+                  (it.rotulo || '') + '</span>' +
+                  '<button class="tirar" title="Tirar da lista">✕</button>';
+    d.onclick = ev => {
+      if (ev.target.classList.contains('tirar')) { ev.stopPropagation(); enviar('tirardalista', {i}); return; }
+      enviar('irpara', {i});
+    };
+    c.appendChild(d);
+  });
+}
+
+/* ---------- CIFRA: a tela de quem está tocando ----------
+   Independente de propósito. O instrumentista repete um coro, volta um refrão
+   ou procura outro louvor, e NADA disso mexe no telão — ele não pode ficar na
+   mão de quem passa os slides. O que a projeção mostra aparece só como pista. */
+let CIFRAS = {}, MELODIAS = {}, MELODIAS1 = {}, INSTRUMENTOS = [];
+
+/* O NIVEL da cifra fica gravado no aparelho, como o instrumento: quem toca
+   pelo Nivel 1 (acordes simples) não quer escolher de novo a cada louvor. */
+const chaveLouvor = s => (s.num || '') + '|' + s.titulo + '|' +
+  ((s.slides[0] && s.slides[0].linhas[0]) || '');
+/* espaços repetidos recolhidos, IGUAL ao _simples do sistema.py e ao
+   so_letras do extrair_melodia.py — os três têm que concordar, senão o
+   título com vírgula gera chave com espaço duplo e a melodia some */
+const simples = t => semAcento(t).toUpperCase().replace(/[^A-Z0-9 ]+/g, ' ')
+  .replace(/\s+/g, ' ').trim();
+
+/* A escolha do instrumento fica GRAVADA no aparelho. O sax alto do grupo abre
+   o Sistema no domingo seguinte e já está no caderno dele — ninguém quer
+   escolher instrumento toda semana. */
+let euToco = '';
+try { euToco = localStorage.getItem('inst') || ''; } catch (e) {}
+function gravarInst(v) { try { localStorage.setItem('inst', v); } catch (e) {} }
+
+// violão é o caderno de acordes; o resto são os cadernos melódicos por afinação
+const QUEM = [
+  ['violao', 'Violão', 'acordes'],
+  ['C', 'Violino', 'flauta, teclado'],
+  ['Bb', 'Sax tenor', 'trompete, clarinete'],
+  ['Eb', 'Sax alto', 'sax barítono'],
+  ['F', 'Trompa', 'em fá']
+];
+
+fetch('/api/musico').then(r => r.json()).then(r => {
+  CIFRAS = r.violao || {};
+  MELODIAS = r.melodia || {}; MELODIAS1 = r.melodia1 || {};
+  INSTRUMENTOS = r.instrumentos || [];
+  if (Object.keys(CIFRAS).length || Object.keys(MELODIAS).length) {
+    $('#aba-cifra').hidden = false;
+    pintarInstrumentos();
+    listarCifras('');
+  }
+}).catch(() => {});
+
+function pintarInstrumentos() {
+  const c = $('#inst-caixa'); if (!c) return;
+  // escolhido uma vez, a grade encolhe para um link — a tela é do louvor, não do menu
+  if (euToco) {
+    const eu = QUEM.find(q => q[0] === euToco);
+    c.innerHTML = '<button class="inst-trocar" id="inst-trocar">Tocando: ' +
+                  (eu ? eu[1] : euToco) + ' — trocar</button>';
+    $('#inst-trocar').onclick = () => { euToco = ''; gravarInst(''); pintarInstrumentos(); listarCifras(''); };
+    return;
+  }
+  c.innerHTML = '<div class="inst-tit">Qual instrumento você toca?</div>' +
+                '<div class="inst-grade" id="inst-grade"></div>';
+  const g = $('#inst-grade');
+  for (const par of QUEM) {
+    const b = document.createElement('button');
+    b.className = 'inst';
+    b.innerHTML = '<b>' + par[1] + '</b><small>' + par[2] + '</small>';
+    b.onclick = () => {
+      euToco = par[0]; gravarInst(par[0]);
+      pintarInstrumentos(); listarCifras($('#qc').value || '');
+    };
+    g.appendChild(b);
+  }
+}
+
+function temMaterial(s) {
+  if (euToco === 'violao') {
+    // uma coletanea so' desde 31/08/2026: o tom vem direto dela
+    const k = chaveLouvor(s);
+    const t = CIFRAS[k];
+    if (t === undefined) return null;
+    return { tom: t };
+  }
+  /* primeiro pelo título; se a Melódica batizou o louvor de outro jeito
+     ("ALELUIA", "SOMENTE PELA FE"...), reencontra pela primeira linha da
+     letra — 30 letras simplificadas, igual dos dois lados */
+  const m = MELODIAS[simples(s.titulo)] ||
+            MELODIAS1[simples((s.slides[0] && s.slides[0].linhas[0]) || '').slice(0, 30)];
+  return m ? { tom: m[euToco] || '' } : null;
+}
+
+function listarCifras(f) {
+  const c = $('#lista-cifras'); if (!c) return;
+  c.innerHTML = '';
+  if (!euToco) { c.innerHTML = '<div class="vazio">Escolha o seu instrumento acima.</div>'; return; }
+  /* A MESMA REGUA DA BUSCA DE LOUVOR (pontuar, logo abaixo). Antes esta lista
+     andava o acervo NA ORDEM GUARDADA -- Coletanea 2018 primeiro, avulsos por
+     ultimo -- pegava todo titulo que CONTINHA o texto e parava em 60. Digitar o
+     nome certinho de um avulso trazia antes uma fila de louvores da Coletanea, e
+     o numero casava por "contem": "81" trazia 81, 181, 281, 810... O Samuel
+     pegou isso no culto, 27/09/2026: "se eu to pesquisando pelo nome ou numero,
+     aparece o mais proximo primeiro. E depois os outros." Agora: numero por
+     IGUALDADE, texto por proximidade, e o corte de 60 so depois de ordenar. */
+  const alvoQ = soLetras(f);
+  const palavras = alvoQ ? alvoQ.split(' ').filter(Boolean) : [];
+  const soNum = /^\d+$/.test(alvoQ) ? parseInt(alvoQ, 10) : null;
+  if (alvoQ) SOM_BUSCA = somDaFrase(f);
+  const achados = [];
+  LOUVORES.forEach((s, i) => {
+    const ref = temMaterial(s);
+    if (!ref) return;
+    let p = 1;
+    if (alvoQ) {
+      if (soNum !== null) {
+        const nn = /^\d+$/.test(s.num || '') ? parseInt(s.num, 10) : null;
+        if (nn !== soNum) return;
+        p = 1000;
+      } else {
+        p = pontuar(s, alvoQ, palavras);
+        if (!p) return;
+      }
+    }
+    achados.push([s, i, p, ref]);
+  });
+  achados.sort((a, b) => (b[2] - a[2]) || (a[1] - b[1]));
+  let n = 0;
+  for (const [s, i, p, ref] of achados) {
+    if (n >= 60) break;
+    const d = document.createElement('div');
+    d.className = 'item';
+    d.innerHTML = (s.num ? '<small>' + s.num + '</small>' : '') + '<span>' + s.titulo + '</span>' +
+                  (ref.tom ? '<span class="tom">' + ref.tom + '</span>' : '');
+    d.onclick = () => abrirCifra(s);
+    c.appendChild(d); n++;
+  }
+  if (!n) c.innerHTML = '<div class="vazio">Nenhuma ' +
+    (euToco === 'violao' ? 'cifra' : 'melodia') + ' para este instrumento.</div>';
+}
+
+/* O TRACINHO DO RITMO — ele pediu de volta: "bem delicado, mostra exatamente
+   onde troca nota". Sai do PRÓPRIO ACORDE: vai imediatamente antes da letra em
+   que o acorde está, encostado no começo da sílaba.
+
+   Nasce da nota, então nunca a contradiz — e não precisa de dado guardado
+   nenhum. (Eu tinha ido buscar tracinho nos livros e jogado por cima das folhas:
+   "uma cacetada de nota que não tinha nenhuma", e nas linhas que eu tinha
+   juntado a posição vinha de outra arrumação de linha.)
+
+   Coluna 0 não ganha tracinho — risco antes da primeira letra não informa nada.
+   Se a coluna cai num espaço, anda para a próxima letra. */
+function comTracos(t, a) {
+  const esc = escapar;
+  const texto = (t || '').replace(/\u0001/g, '');
+  if (!a || !a.length) return esc(texto);
+  const marcas = new Set();
+  for (const par of a) {
+    let c = par[0];
+    if (!c) continue;                        // coluna 0: sem tracinho
+    while (c < texto.length && texto[c] === ' ') c++;   // encosta na sílaba
+    if (c > 0 && c < texto.length) marcas.add(c);
+  }
+  let saida = '';
+  for (let i = 0; i < texto.length; i++) {
+    if (marcas.has(i)) saida += '<i class="tr"></i>';
+    saida += esc(texto[i]);
+  }
+  return saida;
+}
+
+function escapar(t) {
+  // O marcador invisível (\x01) é o do amarelo do TELÃO. Na folha de cifra ele não é
+  // interpretado e aparecia como caractere quebrado (2.040 vezes no acervo).
+  return (t || '').replace(/\u0001/g, '')
+    .split('&').join('&amp;').split('<').join('&lt;');
+}
+
+/* Desenha a linha de acordes ACIMA da letra, cada um na coluna que veio do PDF.
+   Em fonte monoespaçada a coluna É o caractere: acorde na coluna 8 fica em cima
+   da 8ª letra. É por isso que a folha não pode usar fonte proporcional —
+   com ela o alinhamento vai embora e a cifra perde a serventia. */
+/* A ESTRUTURA do louvor, destacada (#38/#44): "Coro", "Introdução:",
+   "Instrumentos", "Final:" e repeticoes ("bis", "2x") ganham cor propria.
+   O texto NAO muda (a coluna do acorde e' o caractere) — so' a cor. */
+const RE_ROTULO = /^\s*c[oô]ro\s*:?\s*(\(\s*bis(\s+no\s+final)?\s*\))?\s*$/i;
+const RE_INTRO = /^\s*(introdu[cç][aã]o|instrumentos?|final|solo)\s*:?/i;
+const RE_REPETE = /^\s*[[(|]*\s*(bis(\s+no\s+final)?|\d+\s*[xX])\s*[)\]|]*\s*$/;
+/* O CRÉDITO DO AUTOR não é letra do louvor. Ele vem no alto da página do livro
+   ("(Let. J.J.M / Mús. I.A.M.)") e o leitor o empilhava junto com a letra, em
+   monoespaçada e do mesmo tamanho — o Samuel bateu o olho e achou que o nome
+   do cara tinha virado verso. São ~105 louvores assim nos dois bancos. Aqui só
+   muda a APARÊNCIA: o texto continua igual no banco, nada é apagado. */
+const RE_CRED_INICIO = /^\s*\(?\s*(let|letra|m[uú]s|m[uú]sica)\b[\.\:]?\s*\S/i;
+// exige TAMBÉM uma marca de crédito, senão um verso que comece com "MÚSICA DO
+// CÉU" viraria crédito e sumiria da folha. Marca = barra, parêntese, ou a
+// fórmula "letra e música de".
+function ehCredito(t) {
+  return RE_CRED_INICIO.test(t) &&
+         (/[\/)]/.test(t) || /^\s*\(/.test(t) || /letra\s+e\s+m[uú]sica/i.test(t));
+}
+/* Linha que é SÓ acorde mas que o OCR entregou como letra ("Aml" no lugar de
+   "Am"). São 3 casos no acervo inteiro — pouco, mas aparecia branco no meio da
+   folha, como se fosse verso. Pinta como acorde, que é o que ela é. */
+const RE_SO_ACORDE = /^\s*[A-G][#b]?(m|maj|M|min)?\d{0,2}(\([^)]*\))?(\/[A-G][#b]?)?[l|I1]?\s*$/;
+// ficha (autor/tonalidade/ritmo) fora da folha, por ordem do Samuel
+const RE_FICHA = /^\s*\(?\s*let\.|^\s*tonalidade\s*:|^\s*ritmo\s*:/i;
+function marcarLinha(t, esc) {
+  if (ehCredito(t)) return '<span class="cred">' + esc + '</span>';
+  if (RE_SO_ACORDE.test(t)) return '<span class="ac">' + esc + '</span>';
+  if (RE_ROTULO.test(t)) return '<span class="rot">' + esc + '</span>';
+  if (RE_INTRO.test(t)) return '<span class="intro">' + esc + '</span>';
+  if (RE_REPETE.test(t)) return '<span class="rep">' + esc + '</span>';
+  return esc;
+}
+
+function linhaDeAcordes(acordes) {
+  if (!acordes || !acordes.length) return '';
+  let fila = '';
+  for (const par of acordes) {
+    const col = par[0], nome = par[1];
+    // encostou no anterior: dois espacos, senao "DbmEb0" sai grudado e o musico
+    // le um acorde que nao existe
+    if (fila.length && fila.length >= col) fila += '  ';
+    while (fila.length < col) fila += ' ';
+    fila += nome;
+  }
+  return '<span class="ac">' + escapar(fila) + '</span>\n';
+}
+
+/* ---------- TRANSPOR: o tom que o músico quiser ----------
+   Como no Cifra Club: dois botões que sobem e descem meio tom, e o tom no meio.
+   Vale para a cifra de violão E para o caderno melódico — quem toca sax às
+   vezes precisa de mais um tom acima do que o caderno traz, e não vai reescrever
+   a folha na mão. Zerar volta ao tom impresso.
+
+   O deslocamento é do APARELHO e do louvor aberto: cada celular escolhe o seu,
+   e nada disso mexe no telão nem no que os outros estão lendo. */
+const SEMI = {C:0,'C#':1,Db:1,D:2,'D#':3,Eb:3,E:4,'E#':5,Fb:4,F:5,'F#':6,Gb:6,
+              G:7,'G#':8,Ab:8,A:9,'A#':10,Bb:10,B:11,'B#':0,Cb:11};
+const SUS = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const BEM = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+let desloc = 0;
+
+/* Sustenido ou bemol: pela armadura do tom de destino, não por gosto.
+   Tons de bemol (F, Bb, Eb, Ab, Db, Gb e suas relativas menores) se escrevem
+   com bemol; o resto com sustenido. Escrever "A#" onde o músico espera "Bb"
+   faz ele parar para pensar no meio do louvor. */
+function usaBemol(tom) {
+  if (!tom) return false;
+  const raiz = tom.replace(/m$/, '');
+  if (raiz.includes('b')) return true;
+  if (raiz.includes('#')) return false;
+  return (tom.endsWith('m') ? ['D','G','C','F','Bb','Eb'] : ['F','Bb','Eb','Ab','Db','Gb'])
+         .includes(raiz);
+}
+
+function transpor(nota, passos, bemol) {
+  if (!passos) return nota;                 // 0 devolve INTACTO: senão "Eb" viraria "D#"
+  const m = /^([A-G])(#|b)?/.exec(nota || '');
+  if (!m) return nota;
+  const base = m[1] + (m[2] || '');
+  if (!(base in SEMI)) return nota;
+  const tab = bemol ? BEM : SUS;
+  return tab[(SEMI[base] + passos % 12 + 12) % 12] + nota.slice(m[0].length);
+}
+
+function transporAcorde(a, passos, bemol) {
+  return String(a).split('/').map(p => transpor(p, passos, bemol)).join('/');
+}
+
+function transporTom(tom, passos, bemol) {
+  if (!tom) return tom;
+  const menor = /m$/.test(tom);
+  return transpor(menor ? tom.slice(0, -1) : tom, passos, bemol) + (menor ? 'm' : '');
+}
+
+function pintarTom() {
+  const cx = document.querySelector('#tom-cx');
+  if (!cx) return;
+  if (!folhaAtual || !tomOriginal) { cx.innerHTML = ''; return; }
+  const bemol = usaBemol(transporTom(tomOriginal, desloc, usaBemol(tomOriginal)));
+  const agora = transporTom(tomOriginal, desloc, bemol);
+  cx.innerHTML = '<button class="tom-btn" id="tom-btn">' + agora + '</button>';
+  document.querySelector('#tom-btn').onclick = abrirTons;
+}
+
+/* O painel de tons, como no Cifra Club: os doze tons numa grade, mais meio tom
+   para cada lado e o restaurar. Escolher "Bb" direto é uma tacada; chegar nele
+   apertando "+" seis vezes é seis. */
+function abrirTons() {
+  if (document.querySelector('#tom-painel')) { fecharTons(); return; }
+  const menor = /m$/.test(tomOriginal || '');
+  const escala = ['A','Bb','B','C','Db','D','Eb','E','F','F#','G','Ab'];
+  const atual = transporTom(tomOriginal, desloc,
+                            usaBemol(transporTom(tomOriginal, desloc, usaBemol(tomOriginal))));
+  const raizAtual = (atual || '').replace(/m$/, '');
+  let h = '<div class="tom-painel" id="tom-painel"><div class="tom-linha">' +
+          '<button data-d="-1">−½ tom</button><button data-d="1">+½ tom</button></div>' +
+          '<div class="tom-grade">';
+  for (const t of escala) {
+    const nome = t + (menor ? 'm' : '');
+    // mesma nota escrita de outro jeito ainda é a mesma tecla
+    const igual = SEMI[t] === SEMI[raizAtual];
+    h += '<button class="tom-op' + (igual ? ' on' : '') + '" data-t="' + t + '">' + nome + '</button>';
+  }
+  h += '</div>' + (desloc ? '<button class="tom-restaura" data-z="1">↺ Restaurar</button>' : '') + '</div>';
+  document.querySelector('#cifra-topo-linha').insertAdjacentHTML('afterend', h);
+  const pn = document.querySelector('#tom-painel');
+  pn.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.d) { desloc += parseInt(b.dataset.d, 10); }
+    else if (b.dataset.z) { desloc = 0; }
+    else if (b.dataset.t) {
+      const raiz = (tomOriginal || '').replace(/m$/, '');
+      desloc = ((SEMI[b.dataset.t] - SEMI[raiz]) % 12 + 12) % 12;
+      if (desloc > 6) desloc -= 12;          // -2 em vez de +10: o musico lê melhor
+    }
+    fecharTons(); redesenhar();
+  };
+}
+function fecharTons() {
+  const p = document.querySelector('#tom-painel'); if (p) p.remove();
+}
+
+function redesenhar() { if (folhaAtual) desenharFolha(folhaAtual); }
+
+let folhaAtual = null, tomOriginal = null;
+
+function desenharFolha(d) {
+  folhaAtual = d;
+  const f = $('#folha');
+  const daVez = euToco === 'violao' ? d.violao : d.melodia;
+  tomOriginal = daVez ? daVez.tom : null;
+  const bemol = usaBemol(transporTom(tomOriginal, desloc, usaBemol(tomOriginal)));
+  const cab = [];
+  if (desloc) cab.push('<b>' + (desloc > 0 ? '+' : '') + desloc + (Math.abs(desloc) > 1 ? ' semitons' : ' semitom') + '</b> do impresso (' +
+                       (tomOriginal || '?') + ')');
+  if (d.tons) {
+    const outros = [];
+    // so entra tom que EXISTE: sem isto o cabecalho imprimia "C: null" quando
+    // o caderno melodico nao declarou o tom daquele instrumento
+    /* Isto aqui é o tom do MESMO louvor para quem toca sopro (o sax tenor lê
+       num tom e sai noutro). Saía como "C: Em · Bb: F#m · Eb: Dbm" — códigos
+       de afinação, sem uma palavra explicando; o Samuel olhou e disse que "só
+       Deus sabe pra que serve". Agora vai com o nome do instrumento e uma
+       etiqueta dizendo o que é. */
+    const NOME = {}; QUEM.forEach(q => { NOME[q[0]] = q[1]; });
+    for (const k in d.tons) if (k !== euToco && d.tons[k])
+      outros.push((NOME[k] || k) + ' <b>' + d.tons[k] + '</b>');
+    if (outros.length) cab.push('o mesmo louvor em outros instrumentos: ' + outros.join(' · '));
+  }
+  // O seletor "Nível 1 / Nível 2" SAIU em 31/08/2026: é uma coletânea só.
+  let corpo = '';
+  if (euToco === 'violao' && d.violao) {
+    for (const l of d.violao.linhas) {
+      if (RE_FICHA.test(l.t || '')) continue;   // ficha fora da folha
+      const a = (l.a || []).map(par => [par[0], transporAcorde(par[1], desloc, bemol)]);
+      corpo += linhaDeAcordes(a) + marcarLinha(l.t, comTracos(l.t, l.a)) + '\n';
+    }
+  } else if (euToco !== 'violao' && d.melodia) {
+    for (const l of d.melodia.linhas)
+      corpo += l.n ? '<span class="no">' + escapar(l.n.map(x =>
+                       x === '|' ? x : transpor(x, desloc, bemol)).join(' ')) + '</span>\n'
+                   : marcarLinha(l.t || '', escapar(l.t)) + '\n';
+  } else {
+    corpo = 'Este louvor não tem material para o seu instrumento.';
+  }
+  f.innerHTML = (cab.length ? '<p class="cab">' + cab.join('  —  ') + '</p>' : '') +
+                '<pre>' + corpo + '</pre>';
+  f.scrollTop = 0;
+  aplicarCf();          // cifra nova, largura nova: reajusta antes de ele ler
+  pintarTom();
+}
+
+/* A previa do telao NAO para quando a cifra abre.
+   Cheguei a pausa-la para poupar bateria, e estava errado duas vezes: criou o
+   bug da previa preta ao voltar, e a economia nao existe -- a resposta inteira
+   tem 2 KB, menos do que trafega no barramento de um carro. E o dono quer o
+   contrario: ver a cifra E o telao ao mesmo tempo, para saber o que a
+   congregacao esta lendo enquanto ele toca. */
+let louvorCifra = null;   // o louvor aberto na folha
+async function buscarFolha(s) {
+  louvorCifra = s;
+  const em = euToco === 'violao' ? 'C' : euToco;
+  try {
+    const d = await fetch('/api/cifra/' + encodeURIComponent(chaveLouvor(s)) +
+                          '?em=' + em).then(r => r.json());
+    if (louvorCifra !== s) return;  // ja abriu outro louvor: esta resposta nao vale mais
+    desenharFolha(d);
+  } catch (e) {
+    $('#folha').innerHTML = '<p class="cab">Não consegui buscar. Veja se o computador ainda está ligado.</p>';
+  }
+}
+
+async function abrirCifra(s) {
+  $('#cifra-nome').textContent = (s.num && s.num !== 'MEU' ? s.num + ' · ' : '') + s.titulo;
+  $('#folha').innerHTML = '<p class="cab">Carregando…</p>';
+  desloc = 0;                       // louvor novo comeca no tom impresso
+  // A cifra SUBSTITUI a tela de escolha: sem isto o quadro aparecia amontoado
+  // embaixo do seletor de instrumento, do afinador, da busca e da lista inteira
+  // — a bagunça que o Samuel apontou. Agora fica só a folha e o "‹ voltar".
+  fecharAfinador();                 // e desliga o microfone, se estava ligado
+  document.querySelector('.aba[data-aba="cifra"]').classList.add('cifra-aberta');
+  $('#cifra-quadro').hidden = false;
+  const m = document.querySelector('main'); if (m) m.scrollTop = 0;
+  aplicarCf();
+  medirTopo();                      // a barra da rolagem precisa saber a altura da de cima
+  buscarFolha(s);
+}
+$('#cifra-volta').onclick = () => {
+  pararAuto();
+  $('#cifra-quadro').hidden = true;
+  document.querySelector('.aba[data-aba="cifra"]').classList.remove('cifra-aberta');
+};
+
+/* ROLAR SOZINHO — a folha desliza enquanto o músico toca.
+   Quem rola é o main (a folha não tem rolagem própria, para não travar no
+   Safari). O passo é fracionário e acumulado, senão em velocidade baixa o
+   scrollTop (que é inteiro) nunca mudava. Um toque na folha pausa — o músico
+   precisa poder parar na hora sem procurar botão. */
+// setInterval, não requestAnimationFrame: o rAF congela quando a aba sai da
+// frente, e aí a folha parava sozinha. O passo é fracionário e acumulado,
+// senão em velocidade baixa o scrollTop (inteiro) nunca mudava.
+let autoOn = false, autoAcc = 0, autoTimer = null;
+const AUTO_MS = 40;                        // ~25 passos por segundo
+/* A VELOCIDADE é geométrica, não reta. Na régua reta de antes o degrau MAIS
+   LENTO já corria 15 px/s — uma linha da folha a cada dois segundos — e o
+   Samuel não conseguia acompanhar cantando: "o devagar ficou muito muito
+   rápido". Numa régua reta os dez degraus se amontoam todos no rápido.
+   Geométrica, cada degrau é ~40% mais veloz que o anterior: sobra controle
+   fino embaixo (4 px/s, uma linha a cada ~11 s) e o topo continua nos 90 px/s
+   que ele disse estar bom. */
+const AUTO_LENTO = 4, AUTO_RAPIDO = 90;    // pixels por segundo nas duas pontas
+function passoAuto() {
+  const el = $('#auto-vel');
+  const v = Math.min(10, Math.max(1, +((el && el.value) || 3)));
+  const pxs = AUTO_LENTO * Math.pow(AUTO_RAPIDO / AUTO_LENTO, (v - 1) / 9);
+  return pxs * (AUTO_MS / 1000);           // px por passo
+}
+/* O botão era "▶ Rolar" com emoji. Emoji não é ícone: cada aparelho desenha o
+   seu (o iPhone pinta colorido), não acompanha a cor do botão e destoa do
+   resto do Sistema, que é todo desenhado. Agora é SVG, herda currentColor. */
+const IC_ROLA  = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const IC_PARA  = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>';
+function iniciarAuto() {
+  autoOn = true; autoAcc = 0;
+  const b = $('#auto-bt'); if (b) { b.innerHTML = IC_PARA + 'Parar'; b.classList.add('on'); }
+  clearInterval(autoTimer);
+  autoTimer = setInterval(() => {
+    const m = document.querySelector('main');
+    autoAcc += passoAuto();
+    if (autoAcc >= 1) { const n = Math.floor(autoAcc); m.scrollTop += n; autoAcc -= n; }
+    if (m.scrollTop + m.clientHeight >= m.scrollHeight - 1) pararAuto();   // chegou ao fim
+  }, AUTO_MS);
+}
+function pararAuto() {
+  autoOn = false; clearInterval(autoTimer); autoTimer = null;
+  const b = $('#auto-bt'); if (b) { b.innerHTML = IC_ROLA + 'Rolar'; b.classList.remove('on'); }
+}
+$('#auto-bt').onclick = () => { autoOn ? pararAuto() : iniciarAuto(); };
+/* Mede a barra do louvor e diz à barra da rolagem onde ela deve grudar, para
+   uma não entrar por baixo da outra. Roda quando a cifra abre, quando o nome
+   muda de tamanho (ResizeObserver) e quando a tela vira. */
+/* A altura REAL da caixa de busca, que é quanto do topo está ocupado.
+   Medida em vez de escrita à mão: ela muda com o tamanho de letra do aparelho
+   e com a barra do sistema do celular, e um número fixo aqui erraria em metade
+   dos telefones — justo o defeito que se quer consertar. */
+function medirBusca() {
+  const b = document.querySelector('.aba[data-aba="louvor"] .busca');
+  const m = document.querySelector('main');
+  if (!b || !m) return;
+  const h = Math.round(b.getBoundingClientRect().height);
+  if (h) m.style.scrollPaddingTop = (h + 6) + 'px';       // +6 = um respiro
+}
+addEventListener('load', medirBusca);
+addEventListener('orientationchange', () => setTimeout(medirBusca, 250));
+if (window.ResizeObserver) {
+  const b = document.querySelector('.aba[data-aba="louvor"] .busca');
+  if (b) new ResizeObserver(medirBusca).observe(b);
+}
+
+function medirTopo() {
+  const t = $('#cifra-topo-linha'), q = $('#cifra-quadro');
+  if (!t || !q) return;
+  const h = Math.round(t.getBoundingClientRect().height);
+  if (h) q.style.setProperty('--topo-h', (h + 4) + 'px');   // +4 = um respiro
+}
+if (window.ResizeObserver) {
+  const t = $('#cifra-topo-linha');
+  if (t) new ResizeObserver(medirTopo).observe(t);
+}
+addEventListener('resize', medirTopo);
+addEventListener('orientationchange', () => setTimeout(medirTopo, 120));
+
+/* a cutucadinha: encolhe a barra da rolagem para sobrar tela para a cifra */
+function pintarMini(mini) {
+  const l = $('#auto-linha'), b = $('#auto-min'), f = $('#folha');
+  if (!l) return;
+  l.classList.toggle('mini', mini);
+  /* COMPACTAR ENCOLHE A LETRA JUNTO. Encolher só a barra ganhava 21px — pouco
+     para o que ele quer, que é ver mais cifra de uma vez. Com a letra a 88% do
+     tamanho escolhido, cabem ~2 linhas a mais por tela, e a rolagem precisa
+     correr menos. Não mexe no A+/A−: quando ele volta ao normal, a letra volta
+     exatamente ao que era. */
+  if (f) f.style.setProperty('--enc', mini ? '.88' : '1');
+  /* A PRÉVIA DO TELÃO VAI JUNTO — era a queixa dele: "o botão de reduzir tem
+     que realmente compactar bem o que está em cima". A prévia ocupa 24vh, um
+     quarto da tela, e é de longe o que mais rouba altura da cifra.
+     Só recolho se ELE não tinha recolhido antes, e ao voltar só reabro o que
+     fui eu que fechei — senão descompactar abriria a prévia na cara dele.
+     E não gravo essa escolha no aparelho: a preferência guardada continua
+     sendo a que ele escolheu no dedo. */
+  const pv = $('#previa');
+  if (pv) {
+    if (mini && !pv.classList.contains('mini')) {
+      previaPeloCompacto = true; previaRecolhida(true, false);
+    } else if (!mini && previaPeloCompacto) {
+      previaPeloCompacto = false; previaRecolhida(false, false);
+    }
+  }
+  const q = $('#cifra-quadro'); if (q) q.classList.toggle('compacto', mini);
+  if (b) { b.title = mini ? 'Mostrar a prévia, a barra e a letra normal'
+                          : 'Compactar tudo (esconde a prévia, cabe mais cifra)';
+           b.setAttribute('aria-label', b.title); }
+  if (typeof ajustarLargura === 'function') ajustarLargura();
+}
+let previaPeloCompacto = false;   // fui EU que recolhi a prévia, ou foi ele?
+$('#auto-min').onclick = () => {
+  const mini = !$('#auto-linha').classList.contains('mini');
+  pintarMini(mini);
+  try { localStorage.setItem('cf_auto_mini', mini ? '1' : ''); } catch (e) {}
+};
+try { pintarMini(localStorage.getItem('cf_auto_mini') === '1'); } catch (e) {}
+// tocar na folha pausa (mas não quando ele arrasta para ler outra parte)
+$('#folha').addEventListener('click', () => { if (autoOn) pararAuto(); });
+
+/* Tamanho da letra: o músico está a um metro da estante, não a trinta
+   centímetros do celular. Fica gravado, como o instrumento. */
+let cf = 13;
+try { cf = parseInt(localStorage.getItem('cf') || '13', 10) || 13; } catch (e) {}
+function aplicarCf() {
+  const f = $('#folha'); if (f) f.style.setProperty('--cf', cf + 'px');
+  try { localStorage.setItem('cf', String(cf)); } catch (e) {}
+  ajustarLargura();
+}
+/* A LARGURA MANDA NO TAMANHO DA LETRA.
+   O A+/A− é o tamanho que o músico PEDIU; o que se aplica é o que cabe na
+   largura da tela. Sem isso a linha mais comprida saía pela direita e sumia — e
+   cifra sem o fim da linha não serve para tocar. Contado no acervo inteiro
+   (37.014 linhas): a mediana tem 23 colunas e 99% têm até 46, então quase
+   nenhuma cifra encolhe; a conta só entra nas compridas e quando ele aumenta a
+   letra. Piso de 10px — abaixo disso não se lê de pé, atrás da estante.
+   O valor GRAVADO continua sendo o que ele escolheu, não o encolhido. */
+function ajustarLargura() {
+  const f = $('#folha'), pre = f && f.querySelector('pre');
+  if (!pre) return;
+  const cabe = f.clientWidth - 4;
+  if (cabe <= 0) return;
+  f.style.setProperty('--cf', cf + 'px');
+  const preciso = pre.scrollWidth;
+  if (preciso <= cabe) return;                  // já cabe inteira: não mexe
+  const menor = Math.floor(cf * cabe / preciso);
+  // Encolher até 10px resolve 99,9% do acervo. Se nem a 10px couber — são 33
+  // linhas em 37.014, a pior com 85 colunas — NÃO encolhe: fica no tamanho que
+  // ele pediu e a folha desliza de lado. Encolher tudo e mesmo assim cortar
+  // seria o pior dos dois mundos.
+  // o piso é de 10px NA TELA. Com o modo compacto ligado, o que se vê é
+  // --cf x --enc, então o piso do --cf sobe na mesma proporção — senão a
+  // promessa de "nunca abaixo de 10px" virava 8,8px sem ninguém perceber.
+  const enc = parseFloat(getComputedStyle(f).getPropertyValue('--enc')) || 1;
+  const piso = Math.ceil(10 / enc);
+  if (menor >= piso) f.style.setProperty('--cf', menor + 'px');
+}
+addEventListener('resize', ajustarLargura);   // virou o celular de lado
+$('#cf-mais').onclick = () => { cf = Math.min(26, cf + 1); aplicarCf(); };
+$('#cf-menos').onclick = () => { cf = Math.max(9, cf - 1); aplicarCf(); };
+aplicarCf();
+
+$('#qc').oninput = e => listarCifras(e.target.value);
+
+/* ---------- AFINADOR ----------
+   Roda no PRÓPRIO aparelho: o áudio não sai daqui. O que o computador faz é
+   só entregar o arquivo do afinador, uma vez.
+
+   O microfone exige endereço seguro (https). Se este celular entrou pelo
+   endereço comum, o botão leva para a segunda porta do Sistema — o aparelho
+   pergunta uma vez se confia no certificado, e depois entra direto. */
+let afnPronto = false, afnVivo = null;
+// O afinador TOMA A TELA, como a cifra. Fechar desliga o microfone: deixar o
+// microfone aberto atrás de outra tela come bateria e acende a bolinha do
+// iPhone sem motivo.
+function fecharAfinador() {
+  try { if (afnVivo && afnVivo.parar) afnVivo.parar(); } catch (e) {}
+  document.querySelector('.aba[data-aba="cifra"]').classList.remove('afn-aberto');
+  $('#afn-barra').hidden = true;
+  $('#aba-afn').hidden = true;
+}
+async function abrirAfinador() {
+  const cx = $('#aba-afn');
+  pararAuto();                                   // a folha não rola por trás
+  $('#cifra-quadro').hidden = true;
+  document.querySelector('.aba[data-aba="cifra"]').classList.remove('cifra-aberta');
+  document.querySelector('.aba[data-aba="cifra"]').classList.add('afn-aberto');
+  $('#afn-barra').hidden = false;
+  cx.hidden = false;
+  const m = document.querySelector('main'); if (m) m.scrollTop = 0;
+  if (afnPronto) return;
+  cx.innerHTML = '<div class="vazio">Preparando o afinador…</div>';
+
+  // já estou no endereço seguro? então é só carregar e usar
+  if (window.isSecureContext) {
+    try {
+      await new Promise((ok, no) => {
+        const s = document.createElement('script');
+        s.src = 'afinador.js'; s.onload = ok; s.onerror = no;
+        document.head.appendChild(s);
+      });
+      cx.innerHTML = ''; afnVivo = window.Afinador.montar(cx); afnPronto = true;
+    } catch (e) {
+      cx.innerHTML = '<div class="vazio">Não consegui carregar o afinador.</div>';
+    }
+    return;
+  }
+
+  // não estou: pergunto ao computador onde fica a porta segura
+  let r = null;
+  try { r = await fetch('/api/afinador').then(x => x.json()); } catch (e) {}
+  if (!r || !r.porta) {
+    cx.innerHTML = '<div class="afn-aviso" style="font-size:12.5px;color:#f0d493;' +
+      'background:#2a2313;border:1px solid #6b5a24;border-radius:9px;padding:11px 13px;line-height:1.5">' +
+      'O afinador precisa de um endereço seguro para o navegador liberar o microfone, e o ' +
+      'computador não conseguiu abrir essa porta. No computador o afinador funciona normalmente.</div>';
+    return;
+  }
+  const url = 'https://' + location.hostname + ':' + r.porta + '/controle.html#afinador';
+  cx.innerHTML =
+    '<div class="afn-aviso" style="font-size:12.5px;color:#f0d493;background:#2a2313;' +
+    'border:1px solid #6b5a24;border-radius:9px;padding:12px 13px;line-height:1.55">' +
+    '<b>O afinador abre num endereço seguro.</b><br>' +
+    'É o navegador que exige isso para liberar o microfone. Na primeira vez o seu celular vai ' +
+    'perguntar se confia neste computador — toque em <b>Mostrar detalhes</b> e depois em ' +
+    '<b>visitar este site</b>. Ele pergunta <b>uma vez só</b>.' +
+    '<div style="margin-top:10px"><a href="' + url + '" style="display:block;text-align:center;' +
+    'background:#1d7a45;color:#fff;text-decoration:none;border-radius:9px;padding:12px;' +
+    'font-weight:700;font-size:13.5px">Abrir o afinador</a></div></div>';
+}
+$('#bt-afinador').onclick = abrirAfinador;
+$('#afn-volta').onclick = fecharAfinador;
+// entrou já pelo endereço seguro, direto no afinador
+if (location.hash === '#afinador') {
+  addEventListener('load', () => {
+    const b = $('#aba-cifra'); if (b) { b.hidden = false; b.click(); }
+    abrirAfinador();
+  });
+}
+
+/* Qual louvor está no telão AGORA — só como referência. Um toque abre a cifra
+   dele; nenhum toque aqui muda o que a congregação vê. */
+function pistaDoTelao(e) {
+  const el = $('#cifra-agora'); if (!el) return;
+  const idx = (typeof e.louvor === 'number') ? e.louvor : -1;
+  const s = idx >= 0 ? LOUVORES[idx] : null;
+  const ref = s ? temMaterial(s) : null;
+  if (!s) { el.textContent = ''; return; }
+  el.innerHTML = 'No telão: <b>' + s.titulo + '</b>' +
+                 (ref ? ' — <u>toque para abrir</u>' : ' — sem material para o seu instrumento');
+  el.onclick = ref ? (() => abrirCifra(s)) : null;
+  el.style.cursor = ref ? 'pointer' : 'default';
+}
+
+/* ---------- prévia ao vivo do telão ---------- */
+let telaN = -1;
+async function espelhar() {
+  try {
+    // manda o número do quadro que já temos: se não mudou, o servidor devolve
+    // só o número. Sem isto o fundo inteiro descia de novo 1,4x por segundo.
+    const r = await fetch('/api/tela?n=' + telaN).then(r => r.json());
+    if (!r.payload || r.n === telaN) return;
+    telaN = r.n;
+    const f = $('#pv');
+    if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify(r.payload), '*');
+  } catch (e) {}
+}
+setInterval(espelhar, 700);
+$('#pv').addEventListener('load', () => { telaN = -1; espelhar(); });
+
+/* recolher a prévia: ela ocupava mais da metade da tela e sobrava uma janelinha
+   pra escolher versículo. A escolha fica guardada no próprio celular. */
+function previaRecolhida(mini, guardar) {
+  $('#previa').classList.toggle('mini', mini);
+  $('#previa-dica').textContent = mini ? 'toque para mostrar a prévia do telão'
+                                       : 'toque aqui para recolher a prévia';
+  // `guardar === false` = foi o modo compacto que mexeu, não ele. Não grava:
+  // a preferência do aparelho tem de continuar sendo a escolha DELE.
+  if (guardar === false) return;
+  try { localStorage.setItem('previa-mini', mini ? '1' : ''); } catch (e) {}
+}
+const alternarPrevia = () => previaRecolhida(!$('#previa').classList.contains('mini'));
+$('#previa').onclick = alternarPrevia;
+$('#previa-dica').onclick = alternarPrevia;
+try { if (localStorage.getItem('previa-mini')) previaRecolhida(true); } catch (e) {}
+
+/* ---------- abas ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.aba').forEach(a => a.hidden = a.dataset.aba !== b.dataset.aba);
+});
+
+/* ---------- louvores ---------- */
+// mesma regra do computador: sem acento E sem pontuação, para "resplandece
+// jerusalem" achar "RESPLANDECE, Ó JERUSALÉM"
+const soLetras = t => semAcento(t).replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+// Quem digita errado digita PELO SOM: "resplandesse" e "resplandece" viram a
+// mesma coisa. A chave sai do texto ORIGINAL, senão o cedilha se perde.
+function som(p) {
+  p = (p || '').normalize('NFD').toLowerCase();
+  p = p.replace(/c\u0327/g, 's');
+  p = p.replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '');
+  if (!p) return '';
+  p = p.replace(/lh/g,'L').replace(/nh/g,'N').replace(/ch/g,'X');
+  p = p.replace(/xc/g,'s').replace(/sc/g,'s');
+  p = p.replace(/c([ei])/g,'s$1').replace(/c/g,'k').replace(/q/g,'k').replace(/ku/g,'k');
+  p = p.replace(/ph/g,'f');
+  p = p.replace(/([aeiou])s([aeiou])/g,'$1z$2').replace(/z/g,'s');
+  p = p.replace(/r{2,}/g,'r').replace(/l{2,}/g,'l').replace(/h/g,'');
+  p = p.replace(/[mn]$/,'n').replace(/y/g,'i');
+  /* PLURAL VIRA SINGULAR. O louvor e' "NO CEU AS JANELAS ABERTAS" e ele
+     procurou "nos ceus as janelas abertas" -- de cabeca, no plural. Achou por
+     sorte. Tirando o -s do fim de cada palavra (dos DOIS lados da comparacao),
+     "ceus" e "ceu" viram a mesma coisa e o plural passa a achar de proposito.
+     Palavra de 3 letras ou menos fica quieta: "nos", "seus", "deus". */
+  if (p.length > 2) p = p.replace(/s$/, '');
+  return p.replace(/(.)\1+/g,'$1');
+}
+function perto(a, b, teto) {
+  teto = teto || 2;
+  if (Math.abs(a.length - b.length) > teto) return false;
+  let ant = []; for (let j = 0; j <= b.length; j++) ant.push(j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let melhor = i;
+    for (let j = 1; j <= b.length; j++) {
+      const v = Math.min(ant[j]+1, cur[j-1]+1, ant[j-1] + (a[i-1] !== b[j-1] ? 1 : 0));
+      cur.push(v); if (v < melhor) melhor = v;
+    }
+    if (melhor > teto) return false;
+    ant = cur;
+  }
+  return ant[b.length] <= teto;
+}
+/* SOM CURTO NAO VALE COMO BUSCA. "ghg" vira o som `g` -- uma letra so' -- e uma
+   letra casa, com folga de um erro, com quase qualquer palavra do acervo: por
+   isso digitar bobagem trazia louvores. Som de menos de 3 letras fica de fora
+   da camada fonetica; o que ele escreveu certo continua achando pelo texto. */
+const somDaFrase = t => (t||'').split(/[^A-Za-zÀ-ÿ]+/).filter(Boolean)
+  .map(som).filter(x => x.length >= 3);
+let SOM_BUSCA = [];
+
+// Quão perto do que foi digitado. Título antes da letra, sempre: procurar
+// "Jesus" tem que trazer os louvores CHAMADOS Jesus, não os mil que o citam.
+function pontuar(s, alvo, palavras) {
+  const tit = s._tl || (s._tl = soLetras(s.titulo));
+  if (tit === alvo) return 1000;
+  if (tit.startsWith(alvo)) return 900 - Math.min(tit.length, 99);
+  if (tit.includes(alvo)) return 800 - Math.min(tit.indexOf(alvo), 99);
+  if (palavras.length > 1 && palavras.every(p => tit.includes(p)))
+    return 600 - Math.min(tit.indexOf(palavras[0]), 99);
+  const letra = s._ll || (s._ll = soLetras(s.slides.map(x => x.linhas.join(' ')).join(' ')));
+  if (letra.includes(alvo)) return 300;
+  if (palavras.length > 1 && palavras.every(p => letra.includes(p))) return 200;
+  const sons = s._sm || (s._sm = somDaFrase(s.titulo));
+  if (SOM_BUSCA.length && sons.length) {
+    const ok = SOM_BUSCA.filter(a => sons.some(b => b === a || perto(a, b, a.length > 5 ? 2 : 1)));
+    if (ok.length === SOM_BUSCA.length) return 150 - Math.min(sons.length, 40);
+    if (ok.length && SOM_BUSCA.length > 1) return 80;
+  }
+  return 0;
+}
+function listarLouvores(f) {
+  const cont = $('#lista'); cont.innerHTML = '';
+  const alvo = soLetras(f);
+  const palavras = alvo ? alvo.split(' ').filter(Boolean) : [];
+  SOM_BUSCA = alvo ? somDaFrase(f) : [];
+  const soNum = /^\d+$/.test(alvo) ? parseInt(alvo, 10) : null;
+  const achados = [], ja = new Set();
+  LOUVORES.forEach((s, i) => {
+    if (PRINC[i] !== undefined) {               // copia: quem aparece e' a principal
+      const n = /^\d+$/.test(s.num || '') ? parseInt(s.num, 10) : null;
+      if (soNum !== null && n === soNum && !ja.has(PRINC[i])) {
+        achados.push([LOUVORES[PRINC[i]], PRINC[i], 1000]); ja.add(PRINC[i]);   // o numero antigo ainda acha
+      }
+      return;
+    }
+    if (ja.has(i)) return;
+    if (!alvo) { achados.push([s, i, 1]); ja.add(i); return; }
+    if (soNum !== null) {                       // número casa por IGUALDADE
+      const n = /^\d+$/.test(s.num || '') ? parseInt(s.num, 10) : null;
+      if (n === soNum) { achados.push([s, i, 1000]); ja.add(i); }
+      return;
+    }
+    const p = pontuar(s, alvo, palavras);
+    if (p) achados.push([s, i, p]);
+  });
+  achados.sort((a, b) => (b[2] - a[2]) || (a[1] - b[1]));
+  let n = 0;
+  for (const [s, i] of achados) {
+    if (n >= 60) break;
+    const d = document.createElement('div');
+    d.className = 'item' + (i === louvorSel ? ' sel' : '');
+    d.innerHTML = (numerosLouvor(i) ? '<small>' + numerosLouvor(i) + '</small>' : '') +
+      '<span>' + s.titulo + (i === louvorSel ? '<em class="no-ar"> · no ar</em>' : '') + '</span>' +
+      '<button class="add" title="Guardar na Lista de Projeção">+</button>';
+    /* o toque tem de COMECAR no +. Dedo que cai na linha e escorrega ate' o +
+       nao guarda mais -- era assim que o louvor entrava na lista sozinho
+       enquanto ele tocava violao. */
+    d.addEventListener('pointerdown', ev => {
+      pressionouAdd = !!(ev.target.classList && ev.target.classList.contains('add'));
+    }, {passive: true});
+    d.onclick = ev => {
+      if (ev.target.classList.contains('add')) {   // o + guarda; o toque projeta
+        ev.stopPropagation();
+        if (!pressionouAdd) return;                // encostou de raspao: nao guarda
+        pressionouAdd = false;
+        enviar('addlouvor', {idx: i});
+        ev.target.textContent = '✓'; setTimeout(() => { ev.target.textContent = '+'; }, 900);
+        return;
+      }
+      louvorSel = i; enviar('louvor', {idx: i}); listarLouvores($('#q').value); mostrarSlides(i);
+    };
+    cont.appendChild(d); n++;
+  }
+  if (!n) cont.innerHTML = '<div class="vazio">Nada encontrado.</div>';
+  /* QUEM DIGITA QUER VER O QUE ACHOU. Antes a lista so' corria ate' o louvor que
+     esta' no ar -- entao, depois de apagar a busca e escrever outra coisa, ela
+     ficava parada la' embaixo (onde estava o louvor antigo) e o resultado novo
+     ficava fora da tela, em cima. Agora: digitou, volta para o topo do que achou;
+     rolou com o dedo, fica onde ele deixou; voltou a digitar, foca de novo. */
+  if (digitando) {
+    digitando = false;
+    const rolo = cont.closest('main') || cont.parentElement;
+    if (rolo && rolo.scrollTop > 0) rolo.scrollTo({ top: 0, behavior: 'auto' });
+    cont.scrollTop = 0;
+  } else {
+    const sel = cont.querySelector('.item.sel');
+    if (sel) sel.scrollIntoView({ block: 'nearest' });
+  }
+}
+let sugCelPedindo = false;
+function sugerirCelular(livro, cap, v) {
+  const cx = $('#sug-cel'); if (!cx) return;
+  cx.hidden = true; cx.innerHTML = '';
+  const rod = cx.closest('.rodape-vers');
+  if (rod) rod.classList.remove('com-sug');
+  // A CHAVE E' O NUMERO DO LIVRO, NUNCA O NOME. O dados/sugestoes.js guarda
+  // "42.3.16"; aqui se montava "Joao.3.16" e NENHUM versiculo achava louvor --
+  // as 31.105 chaves sao todas numericas, entao a tira ficava escondida sempre.
+  // Foi por isso que ele nao "achou" a sugestao no culto de 06/09: nao havia o
+  // que achar. O PC ja fazia certo (codVers, no app.js) -- aqui faltou.
+  const li = BIBLIA.ordem.indexOf(livro);
+  if (li < 0) return;
+  const cod = li + '.' + cap + '.' + v;
+  const mostrar = () => {
+    const base = (window.SUGESTOES && window.SUGESTOES[cod]) || [];
+    if (!base.length) return;
+    cx.hidden = false;
+    if (rod) rod.classList.add('com-sug');
+    cx.innerHTML = '<div class="sug-cab">Louvores para este versículo</div>';
+    // 1 em cada 3 versiculos vem fora de ordem no arquivo (10.512 de 31.105,
+    // medido): sem ordenar pelo peso, os tres da tela nao sao os tres mais
+    // fortes -- sao so' os tres primeiros que o gerador escreveu.
+    base.slice().sort((a, b) => b[1] - a[1]).slice(0, 3).forEach(([idx0]) => {
+      const idx = daVez(idx0), s = LOUVORES[idx]; if (!s) return;   // copia abre a principal
+      const d = document.createElement('div'); d.className = 'item';
+      d.innerHTML = (numerosLouvor(idx) ? '<small>' + numerosLouvor(idx) + '</small>' : '') + '<span>' + s.titulo + '</span>';
+      d.onclick = () => { louvorSel = idx; enviar('louvor', {idx}); listarLouvores($('#q').value); mostrarSlides(idx); };
+      cx.appendChild(d);
+    });
+  };
+  if (window.SUGESTOES) { mostrar(); return; }
+  if (sugCelPedindo) return;
+  sugCelPedindo = true;
+  const sc = document.createElement('script');
+  sc.src = 'dados/sugestoes.js';
+  sc.onload = () => { sugCelPedindo = false; mostrar(); };
+  document.head.appendChild(sc);
+}
+function mostrarSlides(i) {
+  const s = LOUVORES[i], c = $('#slides-louvor'); c.innerHTML = '';
+  if (!s) return;
+  const t = document.createElement('div'); t.className = 'sec'; t.textContent = 'Slides — toque para ir direto';
+  c.appendChild(t);
+  s.slides.forEach((sl, k) => {
+    const d = document.createElement('div'); d.className = 'slide';
+    d.innerHTML = (sl.label ? '<b>' + sl.label + '</b>' : '') +
+      sl.linhas.slice(0, 2).map(x => x.replace(/\u0001/g, '')).join('<br>') + (sl.linhas.length > 2 ? '…' : '');
+    d.onclick = () => enviar('slide', {idx: i, slide: k});
+    c.appendChild(d);
+  });
+}
+/* O CURSOR TEM DE CAIR NO FIM. Tocando de novo no campo depois de ter escrito,
+   o iPhone punha o cursor onde o dedo encostou -- quase sempre no comeco -- e
+   ele precisava arrastar o cursor duas vezes para apagar e reescrever. Agora o
+   toque leva para o fim do que ja' esta' escrito.
+   O setTimeout existe porque o Safari posiciona o cursor DEPOIS do focus: mexer
+   antes disso nao adianta, ele desfaz. */
+function cursorNoFim(el) {
+  setTimeout(() => {
+    const n = el.value.length;
+    try { el.setSelectionRange(n, n); } catch (e) {}
+  }, 0);
+}
+$('#q').addEventListener('focus', e => cursorNoFim(e.target));
+$('#q').addEventListener('click', e => cursorNoFim(e.target));
+$('#q').oninput = e => { digitando = true; listarLouvores(e.target.value); };
+listarLouvores('');
+
+/* ---------- bíblia ---------- */
+// ---- achar o versículo pelo que ele DIZ ----
+// O pastor cita e o operador não sabe a referência. Enquanto o que ele digita
+// for nome de livro, a caixa filtra livros como sempre; quando não for livro
+// nenhum, ela vira busca por trecho — sem botão novo, sem aba nova.
+let versIdx = null;
+function indiceVersos() {
+  if (versIdx) return versIdx;
+  versIdx = [];
+  (BIBLIA.ordem || []).forEach((livro, li) => {
+    (BIBLIA.livros[livro] || []).forEach((cap, ci) => {
+      for (const v in cap) versIdx.push([livro, ci + 1, +v, semAcento(cap[v])]);
+    });
+  });
+  return versIdx;
+}
+function buscarPorTrecho(txt) {
+  const c = $('#livros');
+  const q = semAcento(txt).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const termos = q.split(' ').filter(p => p.length > 2);
+  const achados = [];
+  for (const [livro, cap, v, texto] of indiceVersos()) {
+    const inteiro = texto.includes(q);
+    if (!inteiro) {
+      let n = 0;
+      for (const t of termos) if (texto.includes(t)) n++;
+      if (n < termos.length) continue;
+    }
+    achados.push([livro, cap, v, inteiro ? 2 : 1]);
+    if (achados.length > 300) break;
+  }
+  achados.sort((a, b) => b[3] - a[3]);
+  c.innerHTML = '';
+  if (!achados.length) {
+    c.innerHTML = '<div class="vazio">Nenhum livro e nenhum versículo com esse trecho.</div>';
+    return;
+  }
+  const cab = document.createElement('div');
+  cab.className = 'trecho-cab';
+  cab.textContent = achados.length + (achados.length === 1 ? ' versículo encontrado' : ' versículos encontrados');
+  c.appendChild(cab);
+  achados.slice(0, 40).forEach(([livro, cap, v]) => {
+    const t = (BIBLIA.livros[livro][cap - 1] || {})[v] || '';
+    const d = document.createElement('div');
+    d.className = 'item item-trecho';
+    d.innerHTML = '<b>' + livro + ' ' + cap + ':' + v + '</b><small>' +
+                  t.slice(0, 110) + (t.length > 110 ? '…' : '') + '</small>';
+    d.onclick = () => { livroSel = livro; capSel = cap; passoBiblia(); enviar('verso', { livro, cap, v }); sugerirCelular(livro, cap, v); };
+    c.appendChild(d);
+  });
+}
+function listarLivros(f) {
+  const c = $('#livros'); c.innerHTML = '';
+  const q = semAcento(f).trim().replace(/\s+/g, '');
+  let achou = 0;
+  (BIBLIA.ordem || []).forEach(nome => {
+    if (q) {
+      // aceita como o dedo digita no celular: "1jo" acha 1 João, "sl" acha Salmos,
+      // "gn" acha Gênesis. Abreviação bíblica é a 1ª letra mais consoantes soltas,
+      // então casamos as letras na ordem em que aparecem (subsequência).
+      const n = semAcento(nome), colado = n.replace(/\s+/g, '');
+      let bate = colado.includes(q);
+      if (!bate && colado[0] === q[0]) {
+        let i = 0;
+        for (const ch of colado) if (ch === q[i]) i++;
+        bate = i === q.length;
+      }
+      if (!bate) return;
+    }
+    achou++;
+    const d = document.createElement('div');
+    d.className = 'item' + (nome === livroSel ? ' sel' : '');
+    d.textContent = nome;
+    // livro de um capítulo só (Judas, Obadias, Filemom…) pula direto pros versículos
+    d.onclick = () => {
+      livroSel = nome;
+      capSel = (BIBLIA.livros[nome] || []).length === 1 ? 1 : null;
+      passoBiblia();
+    };
+    c.appendChild(d);
+  });
+  // não é livro nenhum: então é trecho de versículo
+  if (!achou && semAcento(f).replace(/[^a-z0-9]/g, '').length >= 4) buscarPorTrecho(f);
+}
+/* um passo por vez: livro -> capítulo -> versículo (sem rolar atrás das coisas) */
+// Ao VOLTAR, devolve a rolagem onde ela estava: sem isto, sair dos versículos de
+// Salmos 119 largava o operador no capítulo 1, com 150 botões pela frente.
+const rolagem = {};
+function passoAtual() { return !livroSel ? 'livro' : (!capSel ? 'cap' : 'vers'); }
+function passoBiblia(voltando) {
+  const main = document.querySelector('main');
+  if (window._passoAnterior) rolagem[window._passoAnterior] = main.scrollTop;
+  const tr = $('#trilha');
+  $('#passo-livro').hidden = !!livroSel;
+  $('#passo-cap').hidden   = !livroSel || !!capSel;
+  $('#passo-vers').hidden  = !capSel;
+  tr.hidden = !livroSel;
+  tr.innerHTML = '';
+  if (livroSel) {
+    const v = document.createElement('button'); v.className = 'volta';
+    v.textContent = capSel ? '‹ ' + livroSel + ' — capítulos' : '‹ Todos os livros';
+    v.onclick = () => {
+      if (capSel && (BIBLIA.livros[livroSel] || []).length > 1) capSel = null;
+      else { livroSel = null; capSel = null; }
+      listarLivros($('#qb').value);      // repinta pra marcar de onde você veio
+      passoBiblia(true);                 // voltando: devolve a rolagem
+    };
+    tr.appendChild(v);
+    const onde = document.createElement('span'); onde.className = 'onde';
+    onde.textContent = livroSel + (capSel ? ' ' + capSel : '');
+    tr.appendChild(onde);
+  }
+  if (livroSel && !capSel) {
+    const c = $('#passo-cap'); c.innerHTML = '<div class="sec">Escolha o capítulo</div>';
+    const g = document.createElement('div'); g.className = 'grid';
+    (BIBLIA.livros[livroSel] || []).forEach((_, k) => {
+      const b = document.createElement('div'); b.className = 'g'; b.textContent = k + 1;
+      b.onclick = () => { capSel = k + 1; passoBiblia(); };
+      g.appendChild(b);
+    });
+    c.appendChild(g);
+  }
+  if (capSel) {
+    const c = $('#passo-vers');
+    c.innerHTML = '';
+    // a dica e o botão mudam conforme o modo, por isso não são texto fixo
+    const cab = document.createElement('div'); cab.className = 'sec-vers';
+    // O botao "Marcar varios" SAIU. Ele criava um modo a' parte, e era o modo
+    // que atrapalhava: o Samuel tocava num versiculo, o texto tomava a tela e
+    // ele nao conseguia escolher mais nada. No celular vale agora a mesma regra
+    // do computador - um toque projeta, DOIS TOQUES guardam na lista. O botao
+    // fica escondido (hidden) em vez de removido para nao quebrar o resto do
+    // arquivo, que ainda fala com ele.
+    cab.innerHTML = '<span class="sec" id="vers-dica"></span>' +
+                    '<button class="btn-juntar" id="btn-juntar" hidden></button>';
+    c.appendChild(cab);
+    const g = document.createElement('div'); g.className = 'grid'; g.id = 'grade-vers';
+    const versos = BIBLIA.livros[livroSel][capSel - 1] || {};
+    Object.keys(versos).map(Number).sort((a, b) => a - b).forEach(v => {
+      const b = document.createElement('div'); b.className = 'g'; b.textContent = v;
+      b.dataset.v = v;                                // a pintura em ouro procura por aqui
+      const mostrar = () => {
+        const l = $('#leitura');
+        if (l) l.textContent = capSel + ':' + v + '  ' + (versos[v] || '');
+        // guarda qual versículo está aberto, para o botão visível de guardar na
+        // lista agir sobre ele — sem depender do "segurar", que ninguém achava
+        ultimoVerso = { livro: livroSel, cap: capSel, v: v };
+        mostrarBotaoGuardar();
+      };
+      // Marca em vez de cronômetro: medir "faz quanto tempo" errava, porque o
+      // clique que o navegador inventa depois do toque chega tarde demais quando
+      // o dedo demora. Segurando mais de ~1,2s saíam DOIS comandos (guardar E
+      // verso) e o telão mostrava os versículos juntos e voltava pra um só.
+      let foiLongo = false, t = null, ultimoToque = 0;
+      b.onclick = () => {
+        if (foiLongo) { foiLongo = false; return; }   // já tratado como toque longo
+        // marcando vários: o toque MARCA, não projeta. Nada vai pro telão até o
+        // botão verde — é o que separa este modo do toque de sempre.
+        if (modoJuntar) { alternarEscolhido(livroSel, capSel, v); return; }
+        // DOIS toques seguidos guardam na lista e deixam o número dourado —
+        // como o Samuel pediu ("clicar duas vezes, fica douradinho ao redor").
+        const agora = Date.now();
+        if (agora - ultimoToque < 350) { ultimoToque = 0; guardarNaLista({livro: livroSel, cap: capSel, v}); return; }
+        ultimoToque = agora;
+        // um toque: projeta e mostra a leitura (com o botão de guardar embaixo)
+        [...g.children].forEach(x => x.classList.remove('sel'));
+        b.classList.add('sel'); mostrar();
+        enviar('verso', {livro: livroSel, cap: capSel, v});
+        sugerirCelular(livroSel, capSel, v);
+      };
+      b.oncontextmenu = e => e.preventDefault();     // segurar não abre menu do navegador
+      // segurar = guardar na lista, já marcado: com 2 ou mais marcados o Sistema
+      // projeta juntos. No modo de marcar não vale — lá o toque já faz isso.
+      // segurar continua guardando (quem já pegou o jeito não perde), mas agora
+      // é atalho, não o único caminho: o botão e o duplo-toque fazem o mesmo
+      const comecou = () => { if (modoJuntar) return; foiLongo = false; t = setTimeout(() => {
+        foiLongo = true; t = null;
+        mostrar();
+        guardarNaLista({livro: livroSel, cap: capSel, v});
+      }, 500); };
+      const parou = () => { if (t) { clearTimeout(t); t = null; } };
+      b.addEventListener('touchstart', comecou, {passive: true});
+      b.addEventListener('touchend', parou);
+      b.addEventListener('touchmove', parou, {passive: true});
+      b.addEventListener('mousedown', comecou);
+      b.addEventListener('mouseup', parou);
+      b.addEventListener('mouseleave', parou);
+      g.appendChild(b);
+    });
+    c.appendChild(g);
+    // o operador escolhia no escuro: só uma grade de números. Aqui embaixo ele lê
+    // o versículo — e, marcando vários, vê a tela inteira que vai projetar.
+    const rod = document.createElement('div'); rod.className = 'rodape-vers';
+    rod.innerHTML = '<div class="leitura" id="leitura"></div>' +
+      // A TIRA DO GRUPO: quais versiculos estao no ar JUNTOS, na ordem, cada um
+      // com um X para tirar. Ele marcou dois, tocou num terceiro e nao entendeu
+      // o que tinha ficado no ar nem como desmarcar -- "onde estao as caixas
+      // seletoras?". A resposta certa e' MOSTRAR o grupo, nao explicar o gesto.
+      '<div class="grupo-ar" id="grupo-ar" hidden></div>' +
+      '<div class="sug-cel" id="sug-cel" hidden></div>' +
+      // botão VISÍVEL para guardar na lista o versículo que está aberto. O jeito
+      // antigo era só "segurar o dedo", que ninguém descobria; agora tem botão.
+      '<button class="bj-guardar" id="bj-guardar" hidden>＋ Guardar na lista</button>' +
+      '<div class="barra-juntar" id="barra-juntar" hidden>' +
+      '<button class="bj-limpar" id="bj-limpar">Limpar</button>' +
+      '<button class="bj-ok" id="bj-ok"></button></div>';
+    c.appendChild(rod);
+    $('#btn-juntar').onclick = alternarModoJuntar;
+    $('#bj-limpar').onclick = () => { escolhidos = []; atualizarJuntar(); };
+    $('#bj-ok').onclick = projetarJuntos;
+    $('#bj-guardar').onclick = () => {
+      if (!ultimoVerso) return;
+      juntosNoAr.add(chaveV(ultimoVerso));
+      juntosTxt = null; juntosMeuAte = Date.now() + 2500; pintarGradeVersos();
+      if (navigator.vibrate) navigator.vibrate([18, 40, 18]);
+      enviar('guardar', ultimoVerso);
+      const l = $('#leitura'); if (l) l.textContent = 'Guardado na lista ✓  ' + ultimoVerso.cap + ':' + ultimoVerso.v;
+    };
+    atualizarJuntar();
+  }
+  // indo pra frente começa do topo; voltando, devolve onde o operador parou
+  const agora = passoAtual();
+  main.scrollTop = voltando ? (rolagem[agora] || 0) : 0;
+  window._passoAnterior = agora;
+}
+$('#qb').oninput = e => listarLivros(e.target.value);
+listarLivros('');
+
+/* ---------- vários versículos numa tela só ----------
+   No computador o operador dá dois cliques em cada versículo, eles entram na
+   Lista de Projeção MARCADOS (✓) e o Sistema projeta todos os marcados numa
+   tela só. No celular não existe duplo-clique: aqui é um botão que liga o modo
+   de marcar, e daí em diante o TOQUE marca. Nada vai pro telão até o botão
+   verde — a congregação não vê o operador escolhendo.
+
+   Quem guarda a verdade é a Lista do computador, exatamente como lá: o ouro na
+   grade é o que o computador diz estar marcado, não um palpite do celular. */
+const MAX_JUNTOS = 12;       // acima disso a letra encolhe até ninguém ler do banco
+const chaveV = x => x.livro + '|' + x.cap + '|' + x.v;
+// o rótulo que o computador publica é "Livro cap:versículo" ("1 João 3:16")
+function refDoRotulo(r) {
+  const m = /^(.+) (\d+):(\d+)$/.exec(r || '');
+  if (!m || !BIBLIA.livros[m[1]]) return null;
+  return {livro: m[1], cap: +m[2], v: +m[3]};
+}
+function textoDoVerso(x) {
+  const cap = BIBLIA.livros[x.livro] && BIBLIA.livros[x.livro][x.cap - 1];
+  return (cap && cap[x.v]) || '';
+}
+function lerJuntosDaFila(fila) {
+  // por ~2,5s depois do meu toque a pintura é minha: o estado que chega ainda é
+  // anterior ao comando e faria as marcas piscarem de volta
+  if (Date.now() < juntosMeuAte) return;
+  // OURO = "está na Lista de Projeção", e não "vai aparecer junto".
+  // Antes eu lia `it.on`, que é o campo do modo "juntos". Como guardar na
+  // Lista deixou de marcar automaticamente (era a falha do 1º com o 7º), ler
+  // `it.on` faria o ouro sumir da tela do celular. O que ele quer ver aqui é
+  // o que já está guardado — igual ao "na-fila" do computador.
+  const novo = [];
+  (fila || []).forEach(it => {
+    if (it.tipo !== 'verso') return;
+    const x = refDoRotulo(it.rotulo); if (x) novo.push(chaveV(x));
+  });
+  const txt = novo.join(',');
+  if (txt === juntosTxt) return;
+  juntosTxt = txt; juntosNoAr = new Set(novo);
+  pintarGradeVersos();
+}
+// guarda o versículo na Lista de Projeção e deixa o número dourado. É a MESMA
+// coisa que o segurar e o duplo-toque fazem — repete a lógica do computador,
+// que ele disse funcionar bem: marca em ouro o que já está na lista.
+function guardarNaLista(x) {
+  juntosNoAr.add(chaveV(x));
+  juntosTxt = null; juntosMeuAte = Date.now() + 2500; pintarGradeVersos();
+  if (navigator.vibrate) navigator.vibrate([18, 40, 18]);
+  enviar('guardar', x);
+  const l = $('#leitura'); if (l) l.textContent = 'Guardado na lista ✓  ' + x.cap + ':' + x.v;
+}
+function mostrarBotaoGuardar() {
+  const b = $('#bj-guardar'); if (!b) return;
+  b.hidden = modoJuntar || !ultimoVerso;
+}
+/* O QUE ESTA' NO AR JUNTO, escrito na tela. Ele marcou dois versiculos, tocou
+   num terceiro e ficou sem saber o que sobrou no telao nem como desmarcar. O
+   gesto ele nao adivinha; a lista dos que estao no ar ele LE'. Cada chip tem o
+   X que tira aquele versiculo do grupo -- e ao tirar, os que sobram continuam
+   juntos, que era a duvida dele. */
+function pintarGrupoAr() {
+  const g = $('#grupo-ar'); if (!g) return;
+  const nos = [];
+  ultimaFila.forEach((it, i) => {
+    if (it.tipo === 'verso' && it.on === true) nos.push({i: i, rot: it.rotulo || ''});
+  });
+  if (nos.length < 2) { g.hidden = true; g.innerHTML = ''; return; }
+  g.hidden = false;
+  g.innerHTML = '<div class="gr-cab">No ar juntos (' + nos.length + ')</div>';
+  nos.forEach(o => {
+    const c = document.createElement('div');
+    c.className = 'chip';
+    c.innerHTML = '<span></span><button title="Tirar do grupo">✕</button>';
+    c.firstChild.textContent = o.rot;
+    c.querySelector('button').onclick = ev => {
+      ev.stopPropagation();
+      enviar('tirardalista', {i: o.i});
+    };
+    g.appendChild(c);
+  });
+  const d = document.createElement('div');
+  d.className = 'gr-dica';
+  d.textContent = 'Tirando um, os outros continuam juntos.';
+  g.appendChild(d);
+}
+/* ouro = vai aparecer junto. Marcando, mostra o que EU escolhi; fora do modo,
+   mostra o grupo que está montado no computador. */
+function pintarGradeVersos() {
+  const g = $('#grade-vers'); if (!g || !capSel) return;
+  const marcados = modoJuntar ? new Set(escolhidos.map(chaveV)) : juntosNoAr;
+  [...g.children].forEach(b => {
+    b.classList.toggle('junto', marcados.has(livroSel + '|' + capSel + '|' + b.dataset.v));
+  });
+}
+function alternarModoJuntar() {
+  modoJuntar = !modoJuntar;
+  // Entrando, já vem marcado o que a Lista do computador tem marcado: quem
+  // acabou de projetar três versículos e quer o quarto não remarca os três.
+  escolhidos = [];
+  if (modoJuntar) ultimaFila.forEach(it => {
+    if (it.tipo !== 'verso' || !it.on) return;
+    const x = refDoRotulo(it.rotulo); if (x) escolhidos.push(x);
+  });
+  atualizarJuntar();
+}
+function alternarEscolhido(livro, cap, v) {
+  const k = livro + '|' + cap + '|' + v;
+  const i = escolhidos.findIndex(x => chaveV(x) === k);
+  if (i >= 0) escolhidos.splice(i, 1);
+  else if (escolhidos.length >= MAX_JUNTOS) { recado('Cabem até ' + MAX_JUNTOS + ' versículos numa tela só.'); return; }
+  else escolhidos.push({livro, cap, v});
+  if (navigator.vibrate) navigator.vibrate(10);
+  atualizarJuntar();
+}
+// a tela que vai ser projetada, para ele conferir antes. Mais de quatro não cabe
+// no rodapé do celular, então os últimos viram uma contagem.
+function previaEscolha() {
+  if (!escolhidos.length) return 'Toque nos números que devem aparecer juntos na mesma tela.';
+  const linhas = escolhidos.slice(0, 4).map(x => {
+    const t = textoDoVerso(x);
+    return '<b>' + escapar(x.livro + ' ' + x.cap + ':' + x.v) + '</b> ' +
+           escapar(t.length > 90 ? t.slice(0, 90) + '…' : t);
+  });
+  if (escolhidos.length > 4) linhas.push('… e mais ' + (escolhidos.length - 4));
+  return linhas.join('<br>');
+}
+function recado(t) {
+  const l = $('#leitura'); if (!l) return;
+  l.textContent = t;
+  setTimeout(atualizarJuntar, 1800);
+}
+function atualizarJuntar() {
+  const bt = $('#btn-juntar'); if (!bt) return;      // não estamos na tela dos versículos
+  const n = escolhidos.length;
+  bt.textContent = modoJuntar ? 'Cancelar' : '✓ Marcar vários';
+  bt.classList.toggle('on', modoJuntar);
+  $('#vers-dica').textContent = modoJuntar ? 'Toque nos versículos que vão aparecer juntos'
+                                           : 'Toque para projetar · segure para guardar';
+  $('#barra-juntar').hidden = !modoJuntar;
+  // o botão volta ao normal mesmo com a barra escondida: senão ele reaparecia
+  // escrito "Mandando…" e apagado na próxima vez que a barra abrisse
+  const ok = $('#bj-ok');
+  ok.disabled = !n;
+  ok.textContent = !n ? 'Marque os versículos'
+                      : (n === 1 ? 'Projetar 1 versículo' : 'Projetar ' + n + ' juntos');
+  const l = $('#leitura');
+  if (modoJuntar) { if (l) l.innerHTML = previaEscolha(); }
+  else if (l) l.textContent = 'Toque num número para ler aqui antes de projetar.';
+  mostrarBotaoGuardar();
+  pintarGrupoAr();
+  pintarGradeVersos();
+}
+/* Manda o grupo pro telão. O computador não tem um comando "projete estes":
+   ele projeta os versículos MARCADOS na Lista de Projeção. Então o que este
+   botão faz é deixar a Lista com exatamente os meus marcados, e cada comando
+   espera o anterior — a ordem da fila do servidor é a ordem que sai na tela.
+
+   Mexe o MENOS possível: o que já está marcado fica onde está. Acrescentar um
+   versículo ao grupo que está no ar vira DOIS comandos, e o telão faz uma troca
+   só, em vez de desmontar e remontar o grupo na frente da congregação.
+
+   1) saem os que eu quero mas estão DESMARCADOS na Lista — "guardar" repetido é
+      recusado, então eles nunca entrariam no grupo sem sair antes;
+   2) um versículo no telão: o computador só reprojeta o grupo quando o que está
+      no ar é Bíblia — senão mexer na Lista arrancaria o louvor do telão;
+   3) entram os que faltam, na ordem em que foram tocados;
+   4) só DEPOIS saem os que sobraram de outra leitura. Tirar antes podia esvaziar
+      a Lista, e a Lista vazia manda o computador para a tela de espera — que
+      além do susto DESCONGELA o telão que o operador tinha congelado de
+      propósito para preparar isto escondido.
+   O último escolhido sempre sai e volta: é o comando que dispara a projeção do
+   grupo quando nada mais mudou (ex.: pôr de volta o mesmo grupo com um louvor
+   no ar). */
+let mandandoJuntos = false;
+async function projetarJuntos() {
+  if (mandandoJuntos || !escolhidos.length) return;
+  mandandoJuntos = true;
+  const ok = $('#bj-ok'); if (ok) { ok.disabled = true; ok.textContent = 'Mandando…'; }
+  await ouvir();                      // a Lista mais fresca possível: vou apagar por índice
+  const meus = new Set(escolhidos.map(chaveV));
+  const ultimo = chaveV(escolhidos[escolhidos.length - 1]);
+  const naFila = new Map();
+  ultimaFila.forEach((it, i) => {
+    if (it.tipo !== 'verso') return;
+    const x = refDoRotulo(it.rotulo);
+    if (x) naFila.set(chaveV(x), {i: i, on: it.on === true});
+  });
+  const antes = [], depois = [];
+  naFila.forEach((o, k) => {
+    if (meus.has(k)) { if (!o.on || k === ultimo) antes.push(o.i); }
+    else if (o.on) depois.push(o.i);
+  });
+  const por = escolhidos.filter(x => {
+    const o = naFila.get(chaveV(x));
+    return !o || !o.on || chaveV(x) === ultimo;
+  });
+  let bom = true;
+  // de trás pra frente: cada remoção encurta a lista, e assim os índices que
+  // ainda não usei continuam valendo
+  antes.sort((a, b) => a - b);
+  for (let k = antes.length - 1; k >= 0 && bom; k--) bom = await mandar('tirardalista', {i: antes[k]});
+  if (bom) bom = await mandar('verso', escolhidos[0]);
+  for (const x of por) { if (!bom) break; bom = await mandar('guardar', x); }
+  // o que entrou foi para o FIM da lista, então os índices de quem ficou não
+  // mudaram — só desconto o que já saiu no passo 1
+  depois.sort((a, b) => a - b);
+  for (let k = depois.length - 1; k >= 0 && bom; k--) {
+    bom = await mandar('tirardalista', {i: depois[k] - antes.filter(i => i < depois[k]).length});
+  }
+  mandandoJuntos = false;
+  if (!bom) { atualizarJuntar(); recado('Não consegui falar com o computador. Tente de novo.'); return; }
+  if (navigator.vibrate) navigator.vibrate([18, 40, 18]);
+  // o telão já vai mostrar estes: pinta em ouro agora e segura, senão o estado
+  // seguinte (ainda velho) apagaria as marcas e elas voltariam piscando
+  juntosNoAr = new Set(escolhidos.map(chaveV)); juntosTxt = null;
+  juntosMeuAte = Date.now() + 2500;
+  modoJuntar = false; escolhidos = [];
+  atualizarJuntar();
+}
+
+/* ---------- slides importados ---------- */
+function montarSlides(n) {
+  const g = $('#sl-grade'); g.innerHTML = '';
+  $('#sl-vazio').hidden = n > 0;
+  for (let i = 0; i < n; i++) {
+    const b = document.createElement('div'); b.className = 'g'; b.textContent = i + 1;
+    b.onclick = () => enviar('slidepp', {i});
+    g.appendChild(b);
+  }
+}
+
+/* ---------- botões de baixo ---------- */
+$('#prox').onclick   = () => enviar('prox');
+$('#ant').onclick    = () => enviar('ant');
+$('#espera').onclick = () => enviar('descanso');
+// Congelar acendia só depois de dar a volta inteira (comando 600ms + estado
+// 1000ms + leitura 900ms = até 2,5s de silêncio). O operador tocava de novo
+// achando que não pegou e desfazia. Agora acende na hora e manda o ALVO,
+// não "inverta" — então tocar duas vezes não desfaz.
+$('#frio').onclick   = () => {
+  const on = !$('#frio').classList.contains('on');
+  $('#frio').classList.toggle('on', on);
+  congelandoAgora = Date.now();
+  enviar('freeze', {on});
+};
+/* ---------- A− / tamanho / A+ ----------
+   A RESPOSTA TEM QUE SER NA HORA. O caminho até o telão é longo: o comando
+   espera até 600ms para o computador buscar, mais 1000ms até ele publicar o
+   estado, mais a leitura daqui — até 2,5 segundos de silêncio. É o mesmo mal
+   que fazia o Congelar piscar, e a cura é a mesma: o rótulo anda AGORA, com a
+   conta feita aqui, e o estado do computador confirma logo em seguida.
+
+   Sem isso o operador toca, não vê nada, toca de novo achando que não pegou —
+   e foi exatamente essa a impressão de que "o A+/A− do celular não funciona". */
+let escala = 1;              // o que acredito que está valendo
+let escalaMinha = 0;         // quando fui eu que mexi (para não brigar com o PC)
+
+function pintarTam() {
+  const b = $('#tam'); if (!b) return;
+  const padrao = Math.abs(escala - 1) < 0.02;
+  b.textContent = padrao ? 'Padrão' : (escala > 1 ? '+' : '') + Math.round((escala - 1) * 100) + '%';
+  b.classList.toggle('on', !padrao);      // fora do padrão fica dourado, como no PC
+}
+function mexerTam(f) {
+  // os mesmos limites do computador: nem sumir, nem estourar a tela
+  escala = Math.min(2.5, Math.max(0.5, escala * f));
+  escalaMinha = Date.now();
+  pintarTam();
+}
+$('#maior').onclick = () => { mexerTam(1.08);     enviar('mais'); };
+$('#menor').onclick = () => { mexerTam(1 / 1.08); enviar('menos'); };
+$('#tam').onclick   = () => { escala = 1; escalaMinha = Date.now(); pintarTam(); enviar('tampadrao'); };
+</script>
+
+
+
+<!-- TELA ACESA: video preto de 2x2 px, mudo, em laco. E' o que segura a tela do
+     iPhone quando a pagina nao esta' em HTTPS (e a do celular nao esta'). -->
+<video id="acordado" muted loop playsinline autoplay disablepictureinpicture
+       style="position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;
+              bottom:0;left:0;z-index:-1"
+       src="data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMQbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAjt0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAIAAAACAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAGzbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAQABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABXm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAR5zdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAIAAgBIAAAASAAAAAAAAAABFExhdmM2My4xLjEwMSBsaWJ4MjY0AAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAe/+EAGGdCwB7ZH4iIwEQAAAMABAAAAwAIPFi5IAEABWjLg8sgAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAFDAAAAAAAAAAGHN0dHMAAAAAAAAAAQAAAAEAAEAAAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAABAAAAAQAAABRzdHN6AAAAAAAAAoYAAAABAAAAFHN0Y28AAAAAAAAAAQAAA0AAAABhdWR0YQAAAFltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAACxpbHN0AAAAJKl0b28AAAAcZGF0YQAAAAEAAAAATGF2ZjYzLjEuMTAxAAAACGZyZWUAAAKObWRhdAAAAnAGBf//bNxF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjUgcjMyMjMgMDQ4MGNiMCAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjUgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0wIHJlZj0zIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDE6MHgxMTEgbWU9aGV4IHN1Ym1lPTcgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0xIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MCB3ZWlnaHRwPTAga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAAOZYiEBX///w9FAAFC34A="></video>
+<script>
+/* ------- nao deixar a tela apagar enquanto ele toca -------
+   Ele opera com o celular na mao tocando violao: nao da' para cutucar a tela so'
+   para o aparelho nao dormir. Dois caminhos porque a API oficial exige HTTPS e o
+   celular entra por HTTP. */
+(function () {
+  var trava = null;
+  var vid = document.getElementById('acordado');
+
+  function segurar() {
+    if (document.visibilityState !== 'visible') return;
+    if (navigator.wakeLock && navigator.wakeLock.request) {
+      navigator.wakeLock.request('screen').then(function (t) {
+        trava = t;
+        t.addEventListener('release', function () { trava = null; });
+      })['catch'](function () { video(); });
+    } else {
+      video();
+    }
+  }
+  function video() {
+    if (!vid) return;
+    var p = vid.play();
+    if (p && p['catch']) p['catch'](function () {});
+  }
+  function soltar() {
+    if (trava) { try { trava.release(); } catch (e) {} trava = null; }
+    if (vid) { try { vid.pause(); } catch (e) {} }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') segurar(); else soltar();
+  });
+  /* o iPhone so' deixa tocar video depois de UM toque na pagina; entao tento de
+     cara (as vezes passa, por ser mudo) e de novo no primeiro toque dele */
+  segurar();
+  ['touchend', 'click'].forEach(function (ev) {
+    document.addEventListener(ev, function so() {
+      segurar();
+      document.removeEventListener(ev, so);
+    }, {once: true, passive: true});
+  });
+})();
+</script>
+
+</body></html>

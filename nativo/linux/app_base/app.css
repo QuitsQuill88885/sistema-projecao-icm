@@ -1,0 +1,983 @@
+:root{
+  --azul:#0f2f5e; --azul2:#14487a; --vermelho:#a31a1a; --ouro:#f5d76e;
+  --painel:#16233c; --painel2:#1e2d49; --txt:#eaf0fb; --borda:#2c3d5c;
+  --hover:#26375a; --verde:#2e8b57; --fundo:#0b1526;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Segoe UI',system-ui,sans-serif;background:var(--fundo);color:var(--txt);overflow:hidden}
+button{font-family:inherit;cursor:pointer;border:none;color:inherit}
+/* o selo dourado de "melhor versao: completa e atualizada" */
+.st-ouro{color:#e8b93c;font-weight:600}
+.ico{display:inline-flex;align-items:center;justify-content:center}
+.ico svg{display:block}
+
+/* minmax(0,1fr) na COLUNA é o que segura tudo dentro da janela. Sem isso, com o
+   nome da igreja salvo em Configurações o cabeçalho empurrava a largura e o
+   painel da direita saía pela borda — o botão Avançar, o mais usado do culto,
+   ficava 100% fora da tela e sem barra de rolagem que denunciasse. */
+#app{display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr);height:100vh}
+
+/* ---------- HEADER ---------- */
+header{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#12294a,#0d1f3a);
+       padding:6px 12px;border-bottom:2px solid var(--vermelho)}
+header .logo{font-weight:800;font-size:17px;color:#fff;letter-spacing:.5px;white-space:nowrap}
+.marca{display:flex;align-items:center;gap:9px;white-space:nowrap;min-width:0}
+.marca svg{display:block}
+/* usa o espaço que houver, em vez de cortar sempre em 200px — "Igreja Cristã
+   Maranata — Iperó" ficava talhado bem antes do nome do bairro */
+.marca-igreja{font-size:15px;color:#fff;letter-spacing:.3px;min-width:0;overflow:hidden;
+              text-overflow:ellipsis;white-space:nowrap}
+/* ---------- BOAS-VINDAS ---------- */
+.bv-overlay{position:fixed;inset:0;background:#060d1acc;backdrop-filter:blur(3px);z-index:300;
+            display:flex;align-items:center;justify-content:center;padding:22px}
+.bv-overlay.oculto{display:none}
+.bv-box{background:linear-gradient(180deg,#18263f,#111c31);border:1px solid var(--borda);border-radius:18px;
+        width:min(680px,96vw);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 24px 70px #000b}
+.bv-passos{display:flex;gap:7px;justify-content:center;padding:18px 0 4px}
+.bv-ponto{width:7px;height:7px;border-radius:50%;background:#2c3d5c;transition:.2s}
+.bv-ponto.on{background:var(--ouro);width:20px;border-radius:4px}
+.bv-corpo{flex:1;overflow-y:auto;padding:14px 34px 8px;text-align:center}
+.bv-corpo h2{color:var(--ouro);font-size:23px;margin-bottom:5px;letter-spacing:-.2px}
+.bv-sub{color:#9db3d6;font-size:13.5px;margin-bottom:18px}
+.bv-corpo p{font-size:13.5px;line-height:1.65;color:#cdd9ee}
+.bv-marca{display:flex;justify-content:center;margin:6px 0 16px}
+.bv-verso{font-style:italic;color:#9db3d6;font-size:13px;line-height:1.6;margin:0 auto 16px;max-width:44ch;
+          border-left:2px solid var(--ouro);padding-left:14px;text-align:left}
+.bv-verso span{display:block;font-style:normal;font-size:11px;letter-spacing:1.4px;color:var(--ouro);margin-top:6px;text-transform:uppercase}
+.bv-lista{list-style:none;text-align:left;max-width:46ch;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.bv-lista li{font-size:13.5px;color:#cdd9ee;line-height:1.5;padding-left:20px;position:relative}
+.bv-lista li::before{content:'';position:absolute;left:0;top:7px;width:7px;height:7px;border-radius:50%;background:var(--ouro)}
+.bv-lista b{color:#fff}
+.bv-igreja{margin-top:16px;text-align:left}
+.bv-igreja input[type=text]{width:100%}
+.bv-cultos{margin-top:6px;max-height:230px;overflow-y:auto;padding-right:4px}
+.bv-dia h4{font-size:11.5px;color:var(--ouro);text-transform:uppercase;letter-spacing:1px;margin:12px 0 6px}
+.bv-rodape{display:flex;align-items:center;gap:10px;padding:16px 26px 20px;border-top:1px solid var(--borda);margin-top:8px}
+.bv-pular{background:none;color:#7f96b8;font-size:12.5px;text-decoration:underline;padding:6px 2px}
+.bv-pular:hover{color:#cdd9ee}
+.bv-navs{margin-left:auto;display:flex;gap:8px}
+/* faltando espaço, as abas rolam na horizontal em vez de empurrar o painel pra fora */
+.tabs{display:flex;gap:2px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:8px;background:transparent;
+     color:#9db3d6;font-size:13px;font-weight:600}
+.tab .ico{font-size:15px}
+.tab:hover{background:var(--hover);color:#fff}
+.tab.ativo{background:var(--painel2);color:var(--ouro)}
+.estilo-btn{display:flex;align-items:center;gap:8px;margin-left:auto;padding:9px 16px;border-radius:8px;
+            background:var(--vermelho);color:#fff;font-size:14px;font-weight:700}
+.estilo-btn:hover{background:#c22}
+.estilo-btn .ico{font-size:17px}
+/* 3.0.11 (ele, 23/10): o botão do estilo nunca cresce em duas linhas nem tampa as abas (Fundos). Com a apresentação
+   aberta ele some; em tela estreita fica só o ícone (o nome aparece ao passar o mouse). */
+.estilo-btn{flex:none;white-space:nowrap}
+body.modo-apr #btn-estilo{display:none}
+@media (max-width:1100px){ #estilo-nome{display:none} .estilo-btn{padding:9px 11px} }
+@media (max-width:900px){ .tab{padding:8px 8px;gap:5px} }   /* 1024 com zoom de 125%: a aba Fundos ainda cabe */
+/* 24/10, medido no Alpha (tela 800x600, janela de ~720 px, Vaio pareado): a pílula "2 telas · Vaio" (130 px) cortava
+   Apresentações e escondia Fundos. Estreito: a pílula fica só com a bolinha e o desenho; mais estreito, as abas
+   ficam só com a palavra e a marca só com o logo. */
+@media (max-width:900px){ #dt-pilula > span:not(.dt-bola){display:none} #dt-pilula{padding:7px 10px} }
+@media (max-width:820px){ .tab .ico{display:none} .tab{padding:8px 7px} .marca-igreja{display:none} }
+
+/* ---------- MAIN: conteúdo | painel ---------- */
+main{display:grid;grid-template-columns:1fr 348px;overflow:hidden;min-height:0}
+#conteudo{position:relative;overflow:hidden;min-height:0}
+.view{display:none;position:absolute;inset:0;overflow:hidden}
+.view.ativo{display:grid}
+.view[data-aba="louvor"].ativo{grid-template-columns:minmax(220px,1fr) minmax(260px,1.3fr)}
+.view[data-aba="biblia"].ativo{grid-template-columns:210px 1fr}
+
+.col{background:var(--painel);border-right:1px solid var(--borda);display:flex;flex-direction:column;overflow:hidden}
+.col:last-child{border-right:none}
+.col h3{padding:8px 12px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#8fa8cf;background:#101d33}
+.busca{padding:8px;background:#101d33}
+.busca input{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--borda);background:#0c1830;color:#fff;font-size:14px}
+.lista{overflow-y:auto;flex:1}
+.item{padding:7px 12px;font-size:13px;border-bottom:1px solid #ffffff0a;line-height:1.3}
+.item.col-lista,.item{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item:hover{background:var(--hover)}
+.item.sel{background:var(--azul2);color:#fff;font-weight:600}
+.item.na-lista{box-shadow:inset 3px 0 0 var(--ouro)}
+/* Cabeçalho de coletânea. O mesmo número existe em coletâneas diferentes com
+   letras diferentes (o 60 da 2018 e o 60 das CIAS). Buscando "60" o operador vê
+   os dois, cada um debaixo do seu nome — não precisa decorar sigla nenhuma. */
+.grupo-col{position:sticky;top:0;z-index:2;padding:4px 12px;font-size:10.5px;font-weight:700;
+           letter-spacing:.8px;color:var(--ouro);background:#101d33;border-top:1px solid var(--borda)}
+.grupo-col:first-child{border-top:none}
+.grupo-col.cias{color:#c79bff}          /* CIAS é o único que colide em 100% dos números */
+.item.cias{background:#7b2d9e12}
+.item.cias:hover{background:var(--hover)}
+.item.cias.sel{background:var(--azul2)}
+.marca-lista{color:var(--ouro);font-size:11px;margin-right:5px}
+.item small{color:#7f9ac0;margin-right:5px}
+#lista-slides .item{white-space:normal}
+.vazio{padding:22px 14px;color:#6f86a8;font-size:14px;text-align:center;font-style:italic}
+.grid-num .vazio{grid-column:1/-1}   /* placeholder ocupa a linha toda (não quebra vertical) */
+.grid-num{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;padding:10px 12px;overflow-y:auto;align-content:start}
+.col-cv h3{margin-top:0;border-top:1px solid #ffffff10}
+.col-cv h3:first-child{border-top:none}
+#grid-caps{flex:0 0 auto;max-height:38%}
+#grid-vers{flex:1 1 auto;min-height:0}
+.gnum{padding:9px 0;text-align:center;border-radius:6px;background:#13223a;font-size:14px}
+.gnum:hover{background:var(--hover)}
+.gnum.sel{background:var(--vermelho);color:#fff;font-weight:700}
+
+/* views centradas (timer/relógio/texto/fundos) */
+.centro{place-items:center;overflow-y:auto;background:var(--fundo);padding:26px 0}
+.card{background:linear-gradient(180deg,#18263f,#141f36);border:1px solid var(--borda);border-radius:14px;
+      padding:22px 24px;margin:0 20px;width:min(620px,88%);box-shadow:0 14px 40px #0006}
+.card h2{color:var(--ouro);margin-bottom:4px;font-size:15.5px;letter-spacing:.4px}
+.card h2+.dica{margin-bottom:18px}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.big-btn{background:var(--painel2);padding:9px 15px;border-radius:8px;font-size:12.5px;font-weight:600;
+         border:1px solid var(--borda);transition:.15s}
+.big-btn:hover{background:var(--hover);border-color:#3b5680}
+
+.big-btn.ouro{background:var(--ouro);color:#20242c;border-color:transparent;font-weight:700}
+.big-btn.ouro:hover{background:#ffe390}
+.big-btn.verde{background:var(--verde);border-color:transparent;color:#fff}
+.big-btn.verde:hover{background:#37a066}
+.big-btn.vermelho{background:var(--vermelho);border-color:transparent;color:#fff}
+.big-btn.vermelho:hover{background:#c02525}
+input[type=number],input[type=text],select,textarea{background:#0b1729;color:#fff;border:1px solid var(--borda);
+      border-radius:9px;padding:10px 12px;font-size:13.5px;font-family:inherit;transition:.15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ouro);background:#0d1b31}
+textarea{width:100%;min-height:130px;resize:vertical;line-height:1.6}
+.timer-display{font-size:54px;font-weight:800;color:var(--ouro);text-align:center;font-variant-numeric:tabular-nums;
+               margin:18px 0;letter-spacing:1px;text-shadow:0 4px 20px #f5d76e22}
+.dica{font-size:12.5px;color:#8299bb;margin-bottom:10px;line-height:1.6}
+.dica b{color:#b9cbe6}
+/* ---------- SLIDES (PowerPoint / PDF) ---------- */
+.sl-status{font-size:12.5px;color:#8fa8cf}
+.sl-status.erro{color:#e88}
+.sl-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px;
+          max-height:52vh;overflow-y:auto}
+.sl-card{position:relative;border:2px solid transparent;border-radius:9px;overflow:hidden;background:#0c1830;cursor:pointer}
+.sl-card:hover{border-color:var(--azul2)}
+.sl-card.sel{border-color:var(--ouro)}
+.sl-card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.sl-card span{position:absolute;left:6px;bottom:6px;background:#000b;color:#fff;font-size:11px;font-weight:700;
+              border-radius:11px;padding:2px 8px}
+.sl-card.sel span{background:var(--ouro);color:#1a1a1a}
+.fundo-cats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.fcat{background:#0c1830;border:1px solid var(--borda);border-radius:20px;padding:6px 14px;font-size:12px;
+      color:#9db3d6;font-weight:600;transition:.15s}
+.fcat:hover{background:var(--hover);color:#fff}
+.fcat.on{background:var(--ouro);border-color:var(--ouro);color:#1a1a1a}
+.grid-fundos{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.fundo-card{border-radius:10px;overflow:hidden;border:2px solid transparent;background:#0c1830}
+.fundo-card:hover{border-color:var(--azul2)}
+.fundo-card{position:relative}
+.fundo-card.espera{border-color:var(--ouro)}
+.fundo-card.projetando{border-color:var(--verde);box-shadow:0 0 0 1px var(--verde)}
+.fundo-card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;cursor:pointer}
+.fundo-card .nome{display:block;padding:7px;font-size:13px;text-align:center;cursor:pointer}
+/* ações do fundo aparecem só ao passar o mouse; a ativa mostra o selo dourado */
+.fundo-acoes{position:absolute;top:7px;right:7px;display:flex;gap:5px;opacity:0;transition:.15s}
+.fundo-card:hover .fundo-acoes{opacity:1}
+.fa{background:#000b;color:#fff;border:1px solid #ffffff55;border-radius:16px;padding:4px 10px;font-size:11.5px;font-weight:600}
+.fa-espera:hover{background:var(--verde);border-color:var(--verde)}
+.fa-del:hover{background:#8a2020;border-color:#8a2020}
+.badge-espera{position:absolute;top:8px;left:8px;background:var(--ouro);color:#1a1a1a;border-radius:20px;
+              padding:4px 11px;font-size:11.5px;font-weight:700}
+.add-card{border:2px dashed var(--borda);background:#0c183055;display:flex;align-items:center;justify-content:center;
+          cursor:pointer;min-height:130px}
+.add-card:hover{border-color:var(--verde);background:#12244055}
+.add-inner{display:flex;flex-direction:column;align-items:center;gap:6px;color:#9db3d6;font-size:13px}
+.add-inner .plus{font-size:36px;line-height:.9;color:var(--verde);font-weight:300}
+.campo-lbl{display:block;font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#8fa8cf;
+           font-weight:700;margin-bottom:6px}
+.fundos-liso{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.liso-card{border:2px solid transparent;border-radius:9px;overflow:hidden;background:#0c1830;cursor:pointer}
+.liso-card:hover{border-color:var(--azul2)}
+.liso-card.sel{border-color:var(--ouro)}
+.liso-card img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.liso-card span{display:block;padding:5px;font-size:11.5px;text-align:center;color:#cdd9ee}
+.liso-card.sel span{color:var(--ouro);font-weight:600}
+.add-form{display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
+.add-form input[type=file]{color:#cdd9ee;font-size:13px}
+.af-prev{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;border:1px solid var(--borda)}
+
+/* ---------- PAINEL DE PROJEÇÃO (direita, fixo) ---------- */
+#painel{background:linear-gradient(180deg,#131f33,#0e1830);border-left:1px solid var(--borda);
+        display:flex;flex-direction:column;padding:10px;gap:6px;overflow:hidden;min-height:0}
+/* nada é esmagado em tela baixa (laptop 768px) — MENOS a lista, que é quem
+   cede espaço e rola. Sem o :not() a lista transbordava pra fora da janela e
+   os versículos guardados ficavam invisíveis, sem barra de rolagem. */
+#painel>*:not(.fila-itens){flex-shrink:0}
+.ctrl-linha:not(.tam),.fila-tit-row{margin-top:4px}   /* separa os grupos (lei da proximidade) */
+/* barra de estado: o operador tem que saber NA HORA se o que ele mexe vai pro telão */
+.estado-barra{display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 12px;border-radius:9px;
+              font-size:12.5px;font-weight:600;letter-spacing:.3px;background:#1a2438;color:#9db3d6;
+              border:1px solid var(--borda)}
+.estado-barra.aovivo{background:#3a1418;border-color:#a33;color:#ffc9c9}
+.estado-barra.espera{background:#1b2a44;border-color:#3c5a86;color:#a9c0e0}
+.estado-barra.espera .dot{background:#5b7ba8}
+.prev-selo.espera{background:#0009;color:#cdd9ee}
+.estado-barra.congelado{background:#f5d76e1f;border-color:#f5d76e88;color:var(--ouro)}
+.estado-barra .dot{width:9px;height:9px;border-radius:50%;background:#556;flex:none}
+.estado-barra.aovivo .dot{background:#e23;box-shadow:0 0 9px #e23}  /* 3.0.12: sem pulsar (animação infinita = quadro sem parar) */
+.estado-barra.congelado .dot{background:var(--ouro);box-shadow:0 0 8px var(--ouro)}
+@keyframes pulsa{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion: reduce){.estado-barra.aovivo .dot{animation:none}}
+.preview-box .mini{position:relative}
+.prev-selo{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:11px;font-weight:700;
+           letter-spacing:.6px;padding:4px;background:#000c;color:#e8eefb}
+.prev-selo.aovivo{background:#8e1b1bd9;color:#fff}
+.prev-selo.congelado{background:#f5d76edd;color:#1a1a1a}
+.dot{width:10px;height:10px;border-radius:50%;background:#556}
+.dot.on{background:#e23;box-shadow:0 0 8px #e23}      /* vermelho = indo pro telão AGORA */
+.dot.espera{background:#7f9ac0;box-shadow:none}       /* telão ligado, mas em espera */
+.preview-box{display:flex;justify-content:center}
+.preview-box .mini{width:min(100%,calc(26vh * 16 / 9));aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#000;box-shadow:0 4px 18px #0007}
+.preview-box iframe{width:100%;height:100%;border:0;display:block}
+.agora{font-size:11.5px;color:#cdd9ee;background:#0c1830;border-radius:6px;padding:6px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctrl{background:var(--painel2);border-radius:8px;padding:6px 8px;font-size:11.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:5px}
+.ctrl:hover{background:var(--hover)}
+.ctrl .ico{font-size:14px}
+.ctrl.projetar{background:var(--verde);font-size:12.5px;padding:8px}
+.ctrl.projetar.on{background:var(--vermelho)}
+/* telão LIGADO mas em espera: nem verde de "abrir" nem vermelho de "ao vivo" */
+.ctrl.projetar.on.em-espera{background:#4a5c7a}
+
+/* Recursos do louvor que está no ar. A fileira só existe quando há algo nela:
+   louvor sem cifra e sem animação não deixa botão órfão ocupando o painel. */
+.barra-extras{display:flex;gap:6px;padding:5px 8px;border-top:1px solid var(--borda)}
+.barra-extras.oculto,.ff.extra.oculto{display:none}
+.ff.extra{display:flex;align-items:center;gap:5px;font-size:11.5px;padding:5px 10px;
+          border-radius:7px;background:#16233c;border:1px solid var(--borda);color:#b9cbe6}
+.ff.extra:hover{background:var(--hover)}
+.ff.extra.cifra.on{background:#a8570f;border-color:#d4761c;color:#fff}      /* violão: laranja */
+.ff.extra.cias.on{background:#8a6d10;border-color:#c9a227;color:#fff}       /* CIAS: amarelo */
+.ctrl-linha{display:flex;gap:5px}
+.ctrl-linha .ctrl{flex:1}
+.nav2{display:flex;gap:6px}
+.nav2 .projetar{flex:1}
+.nav2 .nav{flex:0 0 46px;background:var(--azul2);font-size:12.5px;font-weight:700;padding:8px}
+.nav2 .nav:hover{background:#1a5a96}
+.nav2 .nav .ico{font-size:15px}
+.ctrl-linha.tam{align-items:stretch}
+.tam-label{flex:1.6;background:#0c1830;color:var(--ouro);font-weight:700;font-size:11.5px}
+.tam-label:hover{background:var(--hover)}
+.freeze-on{outline:2px solid var(--ouro);outline-offset:-2px;color:var(--ouro)}
+.fila-tit{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--ouro);font-weight:700;padding:2px}
+/* a lista É quem cede espaço e rola — as outras peças ficam fixas */
+.fila-itens{flex:1 1 auto;flex-shrink:1;min-height:90px;overflow-y:auto;scrollbar-width:thin;
+            background:#0c1830;border:1px solid var(--borda);border-radius:8px;padding:4px}
+.fila-itens::-webkit-scrollbar{width:9px}
+.fila-itens::-webkit-scrollbar-thumb{background:#3b5680;border-radius:5px}
+.fila-itens::-webkit-scrollbar-track{background:#0a1526}
+.fila-item{display:flex;align-items:center;gap:6px;padding:8px 9px;border-radius:6px;font-size:13px;cursor:grab}
+.fila-item:hover{background:var(--hover)}
+.fila-item:hover .fila-btns{opacity:1}
+.fila-item.atual{background:var(--azul2);box-shadow:inset 3px 0 0 var(--ouro)}
+/* já cantado: apaga sem sumir. O operador bate o olho e sabe o que passou e o
+   que falta; voltando na navegação, a marca desfaz sozinha. */
+.fila-item.ja-foi{opacity:.42}
+.fila-item.ja-foi .rot{text-decoration:line-through;text-decoration-color:#5d7ba8}
+.fila-item.ja-foi:hover{opacity:.85}
+.fila-item.arrastando{opacity:.4}
+.fila-item.drop-alvo{box-shadow:inset 0 3px 0 var(--ouro)}
+.fila-btns{margin-left:auto;display:flex;gap:3px;opacity:.8;transition:.15s}
+.fila-item:hover .fila-btns,.fila-item:focus-within .fila-btns{opacity:1}
+.fila-btns .fb{width:25px;height:25px;border-radius:6px;background:#22314f;color:#cdd9ee;font-size:12px;line-height:1}
+.fila-btns .fb:hover{background:var(--hover);color:#fff}
+.fila-btns .fb.x:hover{background:#7a2020;color:#fff}
+
+.gnum{position:relative}
+.gnum.na-fila{box-shadow:inset 0 -4px 0 var(--ouro)}   /* está na lista: barrinha dourada embaixo (não vira "bandeira") */
+.fila-tit-row{display:flex;align-items:center;gap:6px;margin-top:2px}
+.fila-tit-row .fila-tit{flex:1;margin:0}
+.mini-btn{background:#2c3d5c;border-radius:6px;padding:5px 9px;font-size:11px;color:#cdd9ee;font-weight:600}
+.mini-btn:hover{background:var(--hover)}
+.mini-btn.destaque{background:var(--verde);color:#fff}
+.mini-btn.destaque:hover{background:#37a066}
+.fila-item .rot{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fila-item .chk{width:19px;height:19px;flex:none;border:1.5px solid var(--borda);border-radius:5px;
+                display:flex;align-items:center;justify-content:center;font-size:12px;background:#0a1526}
+.fila-item .chk.on{background:var(--ouro);border-color:var(--ouro);color:#1a1a1a;font-weight:700}
+.fila-item .chk:hover{border-color:var(--ouro)}
+.fila-dica{font-size:10.5px;color:var(--ouro);letter-spacing:.3px;opacity:.85}
+/* O NÚMERO DA ORDEM DO CULTO. Discreto e de largura fixa, para os rótulos
+   ficarem alinhados mesmo passando de 9 para 10. */
+.fila-num{flex:0 0 auto;min-width:1.35em;text-align:right;margin-right:6px;
+  font-size:11px;color:#6f86a8;font-variant-numeric:tabular-nums}
+.fila-item.atual .fila-num{color:#f5d76e}
+.fila-grupo{font-size:9.5px;text-transform:uppercase;letter-spacing:1.3px;color:#7f96b8;font-weight:700;
+            padding:8px 4px 3px;border-bottom:1px solid #ffffff10;margin-bottom:3px}
+.fila-grupo:first-child{padding-top:2px}
+/* barra de ferramentas compacta: espera, congelar e tamanho numa linha só */
+.barra-ferr{display:flex;align-items:stretch;gap:3px;background:#0f1c30;border:1px solid var(--borda);
+            border-radius:9px;padding:3px}
+.ff{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;background:transparent;
+    border-radius:6px;padding:7px 5px;font-size:11px;font-weight:600;color:#a9bcd8;white-space:nowrap}
+.ff:hover{background:var(--hover);color:#fff}
+.ff .ico{font-size:13px}
+.ff.mini{flex:0 0 36px}
+.ff.tam-label{flex:0 0 56px;color:var(--ouro);font-weight:700}
+.ff.freeze-on{background:var(--ouro);color:#1a1a1a}
+.sep{width:1px;background:var(--borda);margin:4px 2px;flex:none}
+/* modo "Juntos" ligado: itens agrupados ganham barra dourada conectando-os */
+.mini-btn.destaque.ativo{background:var(--ouro);color:#1a1a1a}
+.fila-item.agrupado{box-shadow:inset 4px 0 0 var(--ouro);background:#f5d76e12}
+.fila-item.agrupado .chk.on{background:var(--ouro);border-color:var(--ouro);color:#1a1a1a}
+.modo-juntos{outline:1px solid var(--ouro);outline-offset:-1px}
+/* ---------- MENU ☰ CONFIGURAÇÕES ---------- */
+.hamb{display:flex;flex-direction:column;justify-content:center;gap:4px;width:34px;height:32px;border-radius:8px;
+      background:transparent;padding:0 7px}
+.hamb span{display:block;height:2px;background:#9db3d6;border-radius:2px;transition:.15s}
+.hamb:hover{background:var(--hover)}
+.hamb:hover span{background:var(--ouro)}
+.menu-overlay{position:fixed;inset:0;background:#000a;z-index:150;display:flex}
+.menu-overlay.oculto{display:none}
+.menu-lateral{width:min(560px,94vw);height:100%;background:linear-gradient(180deg,#16233c,#101a2e);
+              border-right:1px solid var(--borda);display:flex;flex-direction:column;box-shadow:8px 0 40px #000a}
+.menu-topo{display:flex;align-items:center;padding:16px 20px;border-bottom:1px solid var(--borda)}
+.menu-topo h2{color:var(--ouro);font-size:16px;letter-spacing:.4px;flex:1}
+.menu-x{background:#22314f;width:30px;height:30px;border-radius:8px;color:#cdd9ee;font-size:13px}
+.menu-x:hover{background:#7a2020;color:#fff}
+.menu-abas{display:flex;gap:3px;padding:10px 14px 0;border-bottom:1px solid var(--borda)}
+.menu-aba{padding:9px 14px;font-size:12.5px;font-weight:600;color:#8fa8cf;border-radius:8px 8px 0 0;background:transparent}
+.menu-aba:hover{background:var(--hover);color:#fff}
+.menu-aba.ativo{background:var(--painel2);color:var(--ouro)}
+.menu-corpo{flex:1;overflow-y:auto;padding:20px}
+.menu-sec{display:none}
+.menu-sec.ativo{display:block}
+.menu-sec input[type=text]{width:100%}
+.menu-h3{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:#8fa8cf;margin:22px 0 10px;
+         padding-bottom:7px;border-bottom:1px solid var(--borda)}
+.ed-lista,.av-lista{display:flex;flex-direction:column;gap:6px}
+.ed-item{display:flex;align-items:center;gap:8px;background:#0c1830;border-radius:8px;padding:9px 12px;font-size:13px}
+.ed-item small{color:var(--ouro);font-weight:700;margin-right:5px}
+.ed-btns{margin-left:auto;display:flex;gap:4px}
+.ed-btns .fb{width:24px;height:24px;border-radius:6px;background:#22314f;color:#b9c9e4;font-size:12px}
+.ed-btns .fb:hover{background:var(--hover);color:#fff}
+.ed-btns .fb.x:hover{background:#7a2020}
+/* menu ☰ — tela de início (calma, sem assustar) */
+.ini-marca{display:flex;justify-content:center;margin:14px 0 10px}
+.ini-tit{text-align:center;font-size:20px;color:#fff;letter-spacing:.3px}
+.ini-sub{text-align:center;color:#8fa8cf;font-size:12.5px;margin-bottom:22px}
+.ini-cards{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.ini-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;background:#0c1830;
+          border:1px solid var(--borda);border-radius:11px;padding:14px 16px;text-align:left;transition:.15s}
+.ini-card:hover{background:#12203a;border-color:var(--ouro)}
+.ini-card b{font-size:13.5px;color:var(--txt)}
+.ini-card small{font-size:11.5px;color:#7f96b8;line-height:1.4}
+.ini-rodape{text-align:center;color:#61789b;font-size:11px;margin-top:22px}
+/* autoria: discreta de proposito -- nao disputa atencao com o culto,
+   mas fica visivel para quem abrir o menu e olhar. */
+.ini-autor{text-align:center;color:#4d6183;font-size:10.5px;margin-top:5px;letter-spacing:.2px}
+.ini-autor b{color:#7e93b4;font-weight:600}
+.ig-rodape{display:flex;align-items:center;gap:12px;margin-top:14px}
+.ig-salvo{font-size:11.5px;color:#61789b;transition:.2s}
+.ig-salvo.on{color:var(--verde);font-weight:600}
+.ig-salvo.piscar{transform:scale(1.04)}
+/* ---------- controle pelo celular ---------- */
+.cel-caixa{display:flex;gap:16px;align-items:center;background:#0c1830;border:1px solid var(--borda);
+           border-radius:12px;padding:16px;margin-top:6px}
+.cel-qr img{display:block;width:140px;height:140px;border-radius:8px;background:#fff;padding:6px}
+.cel-semqr{color:#61789b;font-size:12px}
+.cel-info{flex:1;min-width:0}
+.cel-url{font-family:Consolas,monospace;font-size:14px;color:var(--ouro);background:#0a1526;
+         border-radius:8px;padding:10px 12px;margin-bottom:10px;word-break:break-all}
+.cel-passos{margin:0 0 0 18px;color:#cdd9ee;font-size:13px;line-height:1.9}
+.cel-passos b{color:#fff}
+.ig-dia{margin-top:16px}
+.ig-dia h4{font-size:12px;color:var(--ouro);text-transform:uppercase;letter-spacing:1px;margin-bottom:7px}
+.ig-linha{display:flex;align-items:center;gap:10px;background:#0c1830;border-radius:8px;padding:8px 12px;
+          margin-bottom:5px;font-size:13px;cursor:pointer}
+.ig-linha:hover{background:#12203a}
+.ig-linha span{flex:1}
+.ig-linha input[type=time]{background:#0b1729;color:#fff;border:1px solid var(--borda);border-radius:6px;
+                           padding:4px 8px;font-size:12.5px;font-family:inherit}
+.ig-linha input[type=checkbox]{width:17px;height:17px;accent-color:var(--verde);cursor:pointer}
+/* ---- aba Música: texto para ler, não formulário para preencher ---- */
+.mus-bloco{background:#0c1830;border:1px solid var(--borda);border-radius:10px;
+  padding:13px 15px;margin-bottom:10px}
+.mus-bloco p{font-size:13px;color:#b9c9e4;line-height:1.65;margin:0 0 9px}
+.mus-bloco p:last-child{margin-bottom:0}
+.mus-bloco b{color:#e6eefb}
+.mus-bloco code{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--ouro);
+  background:#0b1526;border-radius:4px;padding:1px 5px}
+.mus-lista{margin:0 0 9px;padding-left:18px}
+.mus-lista li{font-size:13px;color:#b9c9e4;line-height:1.6;margin-bottom:6px}
+.mus-lista li:last-child{margin-bottom:0}
+/* Ceia e Vigília: mesmo desenho das outras linhas, mas com DATA — elas não têm
+   dia fixo, então não cabem na lista organizada por dia da semana */
+.ig-dia h4 small{color:#7d8ba6;font-size:10.5px;letter-spacing:.5px;text-transform:none;margin-left:8px;font-weight:500}
+.ig-linha input[type=date]{background:#0b1729;color:#fff;border:1px solid var(--borda);border-radius:6px;
+                           padding:4px 8px;font-size:12.5px;font-family:inherit;color-scheme:dark}
+.ig-movel{cursor:default}
+.ig-movel span{flex:0 0 74px}
+/* avisos prontos = chips compactos (não sujam a tela) */
+.av-lista{display:flex;flex-wrap:wrap;gap:7px}
+.av-chip{background:#0c1830;border:1px solid var(--borda);border-radius:20px;padding:7px 14px;
+         font-size:12.5px;color:#cdd9ee;font-weight:600;transition:.15s}
+.av-chip:hover{background:#12203a;border-color:var(--ouro);color:#fff}
+.av-chip.auto{border-color:#2f6fc4aa;color:#bfe6ff}
+.reset-row{display:flex;align-items:center;gap:14px;background:#0c1830;border:1px solid var(--borda);
+           border-radius:10px;padding:13px 16px;margin-bottom:8px}
+.reset-row div{flex:1}
+.reset-row b{display:block;font-size:13.5px;margin-bottom:2px}
+.reset-row small{color:#7f96b8;font-size:11.5px;line-height:1.4}
+.reset-row.perigo{border-color:#7a2020}
+.ajuda-overlay{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:200;padding:20px}
+.ajuda-box{background:var(--painel);border:1px solid var(--borda);border-radius:16px;padding:26px 28px;max-width:520px;box-shadow:0 20px 60px #000a}
+.ajuda-box h3{color:var(--ouro);font-size:19px;margin-bottom:14px}
+.ajuda-box p{color:#cdd9ee;margin-bottom:11px;line-height:1.65;font-size:13.5px}
+.ajuda-box p:last-of-type{margin-bottom:20px}
+.ajuda-box b{color:#fff}
+/* teclas desenhadas: nunca quebram no meio do comando */
+.teclas{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;vertical-align:-2px}
+.teclas .mais{color:#8fa8cf;font-weight:600}
+.ajuda-box kbd,#pj-cartao kbd{display:inline-block;background:#0b1729;border:1px solid #43587d;border-bottom-width:2px;
+     border-radius:5px;padding:2px 8px;font-family:inherit;font-size:12.5px;font-weight:700;color:#fff;line-height:1.5}
+.ajuda-box kbd.win,#pj-cartao kbd.win{display:inline-flex;align-items:center;gap:5px;padding:3px 9px}
+.ajuda-box kbd.win svg,#pj-cartao kbd.win svg{display:block;color:#cfe0ff}
+.ajuda-box kbd.win span,#pj-cartao kbd.win span{font-size:11.5px;letter-spacing:.2px}
+.ajuda-box ol{margin:0 0 18px 20px;color:#cdd9ee;line-height:1.7}
+.ajuda-box ol b{color:var(--ouro)}
+.ajuda-btns{display:flex;gap:10px;flex-wrap:wrap}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#000d;padding:10px 20px;
+       border-radius:20px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;z-index:99}
+#toast.show{opacity:1}
+
+/* etiqueta da coletânea nas buscas por texto, onde não há cabeçalho de grupo */
+.item small.etq-col{color:#7f9ac0;font-size:10px;letter-spacing:.4px;margin-right:6px}
+
+/* ---------- CIFRA dentro do Sistema ----------
+   Aqui a folha é DESENHADA a partir dos acordes já extraídos. Antes era o PDF
+   escaneado da coletânea num iframe — dezenas de megabytes que o computador da
+   igreja levava um tempão para abrir, com a barra do leitor de PDF por cima. */
+.cifra-ov{position:fixed;inset:0;background:#060d1ae0;backdrop-filter:blur(3px);z-index:320;
+          display:flex;align-items:center;justify-content:center;padding:20px}
+.cifra-ov.oculto{display:none}
+.cifra-cx{background:var(--painel);border:1px solid var(--borda);border-radius:14px;
+          width:min(880px,96vw);height:min(92vh,940px);display:flex;flex-direction:column;
+          overflow:hidden;box-shadow:0 24px 70px #000b}
+.cifra-cab{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#101d33;
+           border-bottom:1px solid var(--borda)}
+.cifra-cab b{font-size:14px;color:#eaf0fb;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.cifra-cab .ico{color:#d4761c;font-size:17px}
+.cifra-x{background:transparent;color:#8fa8cf;font-size:16px;padding:4px 8px;border-radius:7px}
+.cifra-x:hover{background:var(--vermelho);color:#fff}
+.cifra-zoom{display:flex;gap:6px;align-items:center}
+.cifra-zoom button{background:#16233c;border:1px solid var(--borda);color:#cfe0f5;
+  border-radius:7px;width:30px;height:28px;font-size:13px;font-weight:600}
+.cifra-zoom button:hover{background:var(--hover)}
+/* a folha. Aqui QUEM ROLA é ela, porque a caixa tem altura fixa na tela. */
+.folha{flex:1;overflow:auto;padding:14px 16px 26px;background:var(--fundo)}
+/* monoespaçada de propósito: é ela que mantém o acorde em cima da sílaba certa.
+   Com fonte proporcional o alinhamento vai embora e a cifra perde a serventia. */
+.folha pre{font-family:ui-monospace,Consolas,"Courier New",monospace;
+  font-size:var(--cf,14px);line-height:1.45;color:#e7edf7;margin:0;white-space:pre}
+/* o tracinho do ritmo: fio de 1px no vão entre as letras, LARGURA ZERO para não
+   empurrar a grade monoespaçada (senão o acorde sai de cima da sílaba) */
+.folha .tr{display:inline-block;width:0;margin-right:-1px;border-left:1px solid rgba(245,215,110,.5);
+  height:1.05em;vertical-align:-0.2em}
+.folha .ac{color:var(--ouro);font-weight:700}
+/* a estrutura do louvor, destacada: Coro / Introdução / repetição (#38/#44) */
+.folha .rot{color:var(--ouro);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.folha .intro{color:#79c0ff;font-style:italic}
+.folha .rep{color:var(--ouro);font-style:italic}
+.folha .cab{color:#7f9ac0;font-size:12px;margin:0 0 10px;line-height:1.5}
+.folha .cab b{color:var(--ouro)}
+/* o versículo que a BUSCA POR REFERÊNCIA acendeu ("ageu 2:9" digitado):
+   contorno dourado até o operador clicar ou dar Enter */
+.gnum.alvo-busca{outline:2px solid var(--ouro);outline-offset:-2px}
+/* o seletor de nível da cifra: a MESMA cifra em dois níveis (1 = acordes
+   simples, 2 = completos). Só aparece quando o louvor existe nos dois. */
+.niv-cx{display:inline-flex;gap:0;margin:0 0 10px;border:1px solid var(--borda);
+  border-radius:8px;overflow:hidden}
+.niv-cx button{background:#101d33;border:0;color:#7f9ac0;padding:6px 12px;
+  font-size:12px;cursor:pointer}
+.niv-cx button.on{background:#16233c;color:var(--ouro);font-weight:700}
+/* o seletor de tom, no formato que o músico já conhece do Cifra Club: o tom
+   atual vira botão, e o botão abre a grade dos doze */
+.tom-cx{display:flex;gap:4px;align-items:center}
+.tom-btn{background:#16233c;border:1px solid var(--ouro);color:var(--ouro);border-radius:8px;
+  padding:5px 13px;font-size:13.5px;font-weight:700;min-width:46px}
+.tom-btn:hover{background:#1b2941}
+.tom-painel{background:#101d33;border-bottom:1px solid var(--borda);padding:10px 14px;
+  display:flex;flex-direction:column;gap:7px}
+.tom-linha{display:flex;gap:7px}
+.tom-linha button{flex:1;background:#1b2941;border:1px solid var(--borda);color:#cfe0f5;
+  border-radius:8px;padding:8px;font-size:12.5px;font-weight:600}
+.tom-linha button:hover{background:var(--hover)}
+/* doze colunas: no computador a caixa é larga, e a grade inteira cabe numa fileira */
+.tom-grade{display:grid;grid-template-columns:repeat(12,1fr);gap:6px}
+.tom-op{background:#16233c;border:1px solid var(--borda);color:#cfe0f5;border-radius:8px;
+  padding:9px 2px;font-size:12.5px;font-weight:600}
+.tom-op:hover{background:var(--hover)}
+.tom-op.on{background:var(--ouro);color:#101d33;border-color:var(--ouro)}
+.tom-restaura{background:none;border:1px solid var(--borda);color:#9db3d6;border-radius:8px;
+  padding:8px;font-size:12px}
+.tom-restaura:hover{background:var(--hover);color:#cfe0f5}
+
+/* ---------- PAINEL dos louvores ---------- */
+.pn-filtros{display:flex;gap:6px;margin:10px 0 14px;flex-wrap:wrap}
+.pn-f{padding:6px 13px;border-radius:8px;background:#16233c;border:1px solid var(--borda);
+      color:#9db3d6;font-size:12px;font-weight:600}
+.pn-f:hover{background:var(--hover)}
+.pn-f.ativo{background:var(--azul2);color:#fff;border-color:var(--azul2)}
+.pn-resumo{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.pn-cx{flex:1;min-width:120px;background:#101d33;border:1px solid var(--borda);border-radius:10px;padding:11px 13px}
+.pn-cx b{display:block;font-size:22px;color:var(--ouro);font-variant-numeric:tabular-nums;line-height:1.1}
+.pn-cx span{font-size:11px;color:#7f9ac0;letter-spacing:.4px}
+.pn-tit{font-size:11px;text-transform:uppercase;letter-spacing:1.1px;color:#8fa8cf;margin:16px 0 7px}
+.pn-lista{display:flex;flex-direction:column;gap:4px}
+.pn-l{display:flex;align-items:center;gap:9px;padding:7px 11px;border-radius:8px;background:#16233c;font-size:12.5px}
+.pn-l .pos{color:#7f9ac0;font-size:11px;min-width:20px;font-variant-numeric:tabular-nums}
+.pn-l .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pn-l .vl{color:var(--ouro);font-weight:700;font-variant-numeric:tabular-nums}
+/* barrinha proporcional: dá a leitura em 300ms, sem precisar comparar números */
+.pn-l .bar{position:absolute;left:0;top:0;bottom:0;background:#14487a55;border-radius:8px;z-index:0}
+.pn-l{position:relative;overflow:hidden}
+.pn-l>*{position:relative;z-index:1}
+.pn-vazio{padding:20px;text-align:center;color:#6f86a8;font-style:italic;font-size:13px}
+
+/* ---------- SUGESTÕES de louvor para o versículo ---------- */
+.sug{border-top:1px solid var(--borda);background:#101d33;padding:8px 12px 10px;flex:0 0 auto}
+.sug.oculto{display:none}
+.sug-cab{display:flex;align-items:center;gap:7px;font-size:10.5px;text-transform:uppercase;
+         letter-spacing:1px;color:#8fa8cf;margin-bottom:7px}
+.sug-cab b{font-weight:700;flex:1}
+.sug-cab .ico{color:var(--ouro);font-size:13px}
+.sug-mais{background:#16233c;border:1px solid var(--borda);color:#9db3d6;border-radius:7px;
+          padding:3px 10px;font-size:10.5px;font-weight:600;text-transform:none;letter-spacing:0}
+.sug-mais:hover{background:var(--hover);color:#fff}
+.sug-lista{display:flex;flex-direction:column;gap:4px;max-height:132px;overflow-y:auto}
+.sug-l{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:7px;
+       background:#16233c;font-size:12.5px;cursor:pointer}
+.sug-l:hover{background:var(--hover)}
+.sug-l small{color:#7f9ac0;min-width:58px;font-variant-numeric:tabular-nums}
+.sug-l .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sug-l .add{background:var(--painel2);color:var(--ouro);border-radius:6px;padding:2px 9px;
+            font-size:13px;font-weight:700;line-height:1.2}
+.sug-l .add:hover{background:var(--azul2);color:#fff}
+
+/* creditos na aba Sistema: texto corrido, tom baixo, sem botao */
+.cred-bloco{background:#131c2b;border:1px solid #1f2c40;border-radius:10px;padding:13px 15px;color:#7e93b4;font-size:12px;line-height:1.55}
+.cred-bloco p{margin:0 0 9px}
+.cred-bloco p:last-child{margin:0}
+.cred-bloco b{color:#a9bcd8;font-weight:600}
+.cred-mais-btn{background:none;border:none;color:#4e6a9a;font-size:11px;cursor:pointer;padding:3px 0 0;display:block;letter-spacing:.3px}
+.cred-mais-btn:hover{color:#a9bcd8}
+
+/* ---- buscar o versículo pelo que ele DIZ ----
+   Quando o operador digita algo que não é nome de livro, a coluna dos livros
+   dá lugar a esta: o pastor cita, ele acha sem saber a referência. */
+.busca-trecho .trecho-cab{padding:8px 12px;font-size:11.5px;letter-spacing:.4px;
+  text-transform:uppercase;color:var(--ouro);background:#ffffff08}
+.item-trecho{cursor:pointer;padding:9px 12px}
+.item-trecho b{display:block;color:var(--ouro);font-size:12.5px;margin-bottom:2px}
+.item-trecho small{display:block;color:#a9bcd8;font-size:12px;line-height:1.35}
+.item-trecho:hover{background:#ffffff10}
+
+/* ---- o clique tem que dar sinal de vida ----
+   No meio do culto, botão que não responde faz o operador clicar de novo. */
+@keyframes pulso-btn{0%{transform:scale(1)}38%{transform:scale(.94);filter:brightness(1.35)}100%{transform:scale(1)}}
+.pulso{animation:pulso-btn .4s ease}
+/* cronômetro pausado: o número pisca devagar e o botão fica marcado */
+@keyframes pisca-pausa{0%,100%{opacity:1}50%{opacity:.42}}
+.timer-display.pausado{opacity:.75;  /* 3.0.12: parado, sem piscar sem fim */color:#f5d76e}
+.big-btn.ativo{background:#3a2f12;border-color:var(--ouro);color:#f5d76e}
+
+/* ---- o seletor de tempo do cronômetro ----
+   As setinhas do Windows são miúdas e feias; estas são do Sistema, do tamanho
+   do dedo. O passo cresce sozinho: 1 min no começo, 30 min depois das 3 horas.
+   A caixa tem a MESMA altura dos botões da fileira (36px). Antes ela media 44 e
+   sobrava 4px em cima e embaixo de tudo que estava ao lado — era daí que vinha a
+   sensação de desalinhado que o Samuel apontou. */
+.passo-num{display:flex;align-items:center;gap:4px;background:#0f1c31;border:1px solid var(--borda);
+  border-radius:10px;padding:0 4px;height:36px;box-sizing:border-box}
+.passo-num input[type=number]{width:42px;text-align:right;border:none;background:transparent;
+  font-size:15px;font-weight:600;color:var(--txt);padding:0;-moz-appearance:textfield}
+.passo-num input[type=number]::-webkit-outer-spin-button,
+.passo-num input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pn-b{width:28px;height:28px;border-radius:7px;background:#16253c;color:#cfe0f5;font-size:17px;
+  font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;
+  flex:0 0 28px;transition:background .13s,transform .13s}
+.pn-b:hover{background:#22385a}
+.pn-b:active{transform:scale(.92)}
+/* a unidade cola no número; só vira "min · 1h30" quando passa de uma hora */
+.pn-un{font-size:12.5px;color:var(--ouro);font-weight:600;white-space:nowrap;margin-right:3px}
+/* o campo do rótulo ("Oração") media 40 numa fileira de 36 e ficava 2px fora
+   de esquadro com o resto — a fileira inteira agora corre na mesma linha */
+.view[data-aba="timer"] .row input[type=text]{height:36px;box-sizing:border-box;padding-top:0;padding-bottom:0}
+
+/* ---- nada de selecionar texto onde não se escreve ----
+   Um arrasto sem querer pintava a letra de azul na prévia (e dava para copiar
+   o louvor). Os campos de digitar continuam normais, claro. */
+body{-webkit-user-select:none;user-select:none}
+input,textarea,.item-trecho small,.cifra-folha,#cifra-folha pre{
+  -webkit-user-select:text;user-select:text}
+
+/* ---- o "hidden" tem que esconder de verdade ----
+   .reset-row tem display:flex, e a classe vence o [hidden] do navegador: a
+   linha "Completar o Sistema" aparecia mesmo com todo o conteúdo instalado. */
+[hidden]{display:none!important}
+
+/* ---- a melhor versão de todas ----
+   Só a letra dourada dava a entender o contrário do que queria dizer. Quando
+   está atualizado E completo, a linha inteira veste ouro — discreto, sem
+   gritar — e o "Buscar" recua: continua funcionando, mas não chama. */
+.reset-row.melhor{background:linear-gradient(90deg,#2a2312 0%,#1a1710 62%,transparent 100%);
+  border-color:#6b5620;box-shadow:inset 3px 0 0 var(--ouro)}
+.reset-row.melhor b{color:#f5d76e}
+.reset-row.melhor .big-btn{background:#20304a;color:#8fa8cf;opacity:.62;font-weight:500}
+.reset-row.melhor .big-btn:hover{opacity:1;background:#2a3d5c;color:#cfe0f5}
+/* APRESENTAÇÕES (igual a Fundos, 10/10/2026): nome em cima, "Exemplo · 22 slides" discreto embaixo */
+.fundo-card .ap-info{display:block;margin-top:3px;font-size:11px;opacity:.65;letter-spacing:.02em}
+.fundo-card .nome .ap-nome{display:block}
+/* PÁGINA SISTEMA (10/10/2026): 4 botões que abrem os submenus, no mesmo azul das linhas */
+.sis-grupo{background:#0c1830;border:1px solid var(--borda);border-radius:10px;margin:10px 0;overflow:hidden}
+.sis-grupo>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:12px;padding:13px 16px;user-select:none}
+.sis-grupo>summary::-webkit-details-marker{display:none}
+.sis-grupo>summary::after{content:'▸';margin-left:auto;color:#7f96b8;transition:transform .2s}
+.sis-grupo[open]>summary::after{transform:rotate(90deg)}
+.sis-grupo>summary:hover{background:#12244055}
+.sis-grupo .sg-tit{font-size:15px;font-weight:700;color:#e6eefb}
+.sis-grupo>summary small{color:#7f96b8;font-size:11.5px}
+.sis-grupo[open]{padding-bottom:6px}
+.sis-grupo .reset-row,.sis-grupo .cred-bloco{margin:0 10px 8px}
+#grupo-desinstalar>summary .sg-tit{color:#f0a0a0}
+/* o ouro da "melhor versão" veste também o botão Atualizar (ordem dele: "quase um brasão") */
+.sis-grupo.melhor{border-color:#6b5620;box-shadow:inset 3px 0 0 var(--ouro)}
+.sis-grupo.melhor>summary{background:linear-gradient(90deg,#2a2312 0%,#1a1710 62%,transparent 100%)}
+.sis-grupo.melhor>summary .sg-tit{color:#f5d76e}
+.sis-grupo.melhor>summary small{color:#e8b93c}
+.reset-row.destaque{border-color:var(--verde)}
+.sis-assina{text-align:center;color:#7e93b4;font-size:12px;margin:18px 0 4px;letter-spacing:.02em}
+.sis-assina b{color:#a9bcd8;font-weight:600}
+/* negrito DENTRO do texto miúdo fica na linha (o .reset-row b é bloco: quebrava "Animação" e sobrava um ponto solto) */
+.reset-row small b{display:inline;font-size:inherit;margin:0}
+
+/* ===== MODO APRESENTAÇÃO — tela nova aprovada por ele em 12/10/2026 ("Limpo B") =====
+   Os números vêm da maquete (Conhecimento/esbocos_apresentador_1210, css6/css7/css8): coluna de 236 px, trilho
+   de 46 px; a 1366x768 o grande tem 490 px com a coluna e 640 sem ela, os laterais 112 e 136. Em tela maior o
+   palco cresce na mesma proporção (cqw = % da largura útil do palco, sem o padding); navegador antigo fica com os px da maquete. */
+.view[data-aba="slides"].apr-on>.card{display:none}
+.apr{position:absolute;inset:0;z-index:2;overflow:hidden;color:var(--txt);
+  background:radial-gradient(ellipse at 50% 50%,#18305a 0%,#0b1526 70%)}
+.apr.oculto{display:none}
+/* palco: anterior | NO TELÃO AGORA | próximo, no meio (vertical e horizontal); reenquadra em 0,25 s */
+.apr-palco{position:absolute;top:0;bottom:0;right:0;left:236px;display:flex;align-items:center;justify-content:center;
+  gap:18px;padding:0 12px;transition:left .25s ease-out;container-type:size}
+.apr.escondida .apr-palco{left:46px}
+.apr-grande{flex:none;position:relative;width:490px;width:min(64.64cqw,calc((100cqh - 90px) * 16 / 9));transition:width .25s ease-out}
+.apr.escondida .apr-grande{width:640px;width:min(67.51cqw,calc((100cqh - 90px) * 16 / 9))}
+.apr-lado{flex:none;position:relative;cursor:pointer;width:112px;width:14.78cqw;transition:width .25s ease-out}
+.apr.escondida .apr-lado{width:136px;width:14.35cqw}
+.apr-q{position:relative}
+.apr-q img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:inherit}
+.apr-grande .apr-q{border-radius:10px;outline:3px solid var(--ouro);outline-offset:3px;box-shadow:0 18px 60px #000c}
+.apr-lado .apr-q{border-radius:6px;box-shadow:0 6px 18px #0009}
+.apr-tag{position:absolute;top:-22px;left:-30px;right:-30px;font-size:11px;letter-spacing:.8px;text-transform:uppercase;
+  color:#9fb0cc;text-align:center;white-space:nowrap}
+.apr-grande .apr-tag{color:var(--ouro);font-weight:600}
+.apr-lado.ant img{opacity:.38;filter:saturate(.6)}
+.apr-lado.px .apr-tag{color:#e6eefb}
+.apr-hint{position:absolute;inset:0;border-radius:6px;display:none;align-items:center;justify-content:center;flex-direction:column;
+  gap:2px;background:#0b1526b0;border:2px solid var(--ouro);font-size:12px;font-weight:600;color:var(--ouro);text-align:center;line-height:1.2}
+.apr-hint big .ico{font-size:24px}
+.apr-lado:hover .apr-hint{display:flex}
+.apr-lado.vazio{visibility:hidden}
+.apr-lado.fim{cursor:default}
+.apr-lado.fim .apr-hint{display:none}
+.apr-fim-q{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;padding:6px;border-radius:6px;
+  border:1px dashed var(--borda);background:#0b1526;color:#8396b6;font-size:11px;text-align:center}
+.apr-fim-q[hidden]{display:none}
+.apr-preto{position:absolute;inset:0;display:none;align-items:center;justify-content:center;border-radius:inherit;
+  background:rgba(0,0,0,.86);color:var(--ouro);font-weight:700;font-size:17px;letter-spacing:.3px}
+.apr.preto .apr-preto{display:flex}
+/* coluna de slides: faz parte da tela (não cobre o palco) */
+.apr-col{position:absolute;left:0;top:0;bottom:0;width:236px;z-index:10;display:flex;flex-direction:column;
+  background:var(--painel);border-right:1px solid var(--borda);transition:transform .25s ease-out}
+.apr.escondida .apr-col{transform:translateX(-102%)}
+.apr-ctopo{display:flex;flex-direction:column;gap:9px;padding:10px 10px 9px;border-bottom:1px solid var(--borda)}
+.apr-lk{align-self:flex-start;display:flex;align-items:center;gap:4px;margin-left:-3px;padding:2px 7px 2px 2px;border-radius:6px;
+  background:none;font-size:12.5px;font-weight:600;color:#9fb0cc}
+.apr-lk .ico{font-size:15px}
+.apr-lk:hover{color:#fff;background:#ffffff10}
+.apr-l1{display:flex;align-items:center;gap:6px}
+.apr-nm{flex:1;min-width:0;font-size:13px;line-height:1.25;font-weight:600;color:#eaf0fb;overflow-wrap:anywhere}
+.apr-ib{flex:none;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:none;color:#8fa2c2}
+.apr-ib .ico{font-size:17px}
+.apr-ib:hover{background:#ffffff10;color:#dfe8f7}
+.apr-ib.on,.apr-ib.on:hover{color:var(--ouro)}
+.apr-achar{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:#0a1526;border:1px solid var(--borda);
+  font-size:12.5px;color:#7f90ad;cursor:text}
+.apr-achar:focus-within{border-color:var(--ouro)}
+.apr-achar .ico{font-size:14px;color:#7f90ad}
+.apr-achar input,.apr-achar input:focus{flex:1;min-width:0;width:auto;padding:0;margin:0;border:none;border-radius:0;background:none;
+  font:inherit;font-size:12.5px;color:#fff;outline:none;box-shadow:none}
+.apr-achar input::placeholder{color:#7f90ad}
+.apr-lista{position:relative;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:10px 6px 10px 6px;display:flex;
+  flex-direction:column;gap:9px;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
+.apr-lista::-webkit-scrollbar{width:6px}
+.apr-lista::-webkit-scrollbar-thumb{background:#ffffff30;border-radius:3px}
+.apr-th{flex:none;display:flex;gap:6px;align-items:flex-start;transition:opacity .15s}
+.apr-th b{width:20px;flex:none;text-align:right;font-size:11px;color:#9fb0cc;padding-top:2px}
+.apr-th .im{position:relative;width:172px;margin-left:8px;border-radius:5px;border:2px solid transparent;cursor:pointer;
+  transition:width .15s,margin .15s}
+.apr-th .im img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:3px;background:#000}
+.apr-th.passou .im{opacity:.5}
+.apr-th.on .im{border-color:var(--ouro)}
+.apr-th.on b{color:var(--ouro);font-weight:700}
+.apr-th:hover .im{width:194px;margin-left:0;border-color:#fff;box-shadow:0 8px 24px #000a;opacity:1}
+.apr-th:hover .im::after{content:'clique: projetar';position:absolute;right:5px;bottom:5px;font-size:10.5px;color:#fff;
+  background:#000c;padding:1px 6px;border-radius:4px}
+.apr-th.achou .im{box-shadow:0 0 0 3px var(--ouro)}
+.apr-th.fora{opacity:.28}
+.apr-sem{font-size:12px;line-height:1.35;color:#9fb0cc;padding:2px 6px 4px}
+.apr-sem[hidden]{display:none}
+/* escondida: sobra o trilho, sempre à vista e escrito */
+.apr-trilho{position:absolute;left:0;top:0;bottom:0;width:46px;z-index:9;display:none;flex-direction:column;align-items:center;
+  gap:12px;padding-top:14px;background:var(--painel);border-right:1px solid var(--borda);cursor:pointer}
+.apr.escondida .apr-trilho{display:flex}
+.apr-ic3{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  background:var(--painel2);border:1px solid var(--borda);color:#dfe8f7}
+.apr-ic3 .ico{font-size:17px}
+.apr-trilho b{writing-mode:vertical-rl;transform:rotate(180deg);font-size:13px;font-weight:600;letter-spacing:.4px;color:#dfe8f7}
+.apr-trilho:hover .apr-ic3{background:var(--hover);border-color:var(--ouro);color:var(--ouro)}
+/* número digitado (número + Enter pula para o slide) */
+.apr-num{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;text-align:center;padding:14px 26px;
+  border-radius:14px;background:#0b1526ee;border:1px solid var(--ouro);box-shadow:0 10px 40px #000}
+.apr-num[hidden]{display:none}
+.apr-num big{display:block;font-size:44px;font-weight:700;line-height:1;color:var(--ouro);font-variant-numeric:tabular-nums}
+.apr-num small{font-size:12.5px;color:#c8d3e6}
+/* a apresentação na lista do culto: UM item, com "agora · 9/22" enquanto está no ar */
+.fila-item .rot .ico{font-size:13px;margin-right:4px;vertical-align:-2px}
+.fila-agora{margin-left:auto;flex:none;font-size:11px;color:#9fe3b9;white-space:nowrap}
+.fila-agora i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#3ecf7a;margin-right:4px;vertical-align:1px}
+.fila-agora+.fila-btns{margin-left:6px}
+/* PÁGINA SISTEMA, 2ª proposta (10/10/2026): 4 BOTÕES de verdade que abrem um assistente */
+.sis-botoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.sis-bt,.sis-op{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;cursor:pointer;
+  background:#0c1830;border:1px solid var(--borda);border-radius:12px;padding:16px 18px;color:#e6eefb;font:inherit;
+  transition:border-color .15s,background .15s}
+.sis-bt:hover,.sis-op:hover{border-color:var(--azul2);background:#12244055}
+.sis-bt b{font-size:16px;font-weight:700}
+.sis-op b{font-size:14.5px;font-weight:700}
+.sis-bt small,.sis-op small{color:#7f96b8;font-size:11.5px;line-height:1.4}
+.sis-bt.perigo b,.sis-op.perigo b{color:#f0a0a0}
+.sis-op.perigo:hover{border-color:#7a2020}
+/* o ouro da "melhor versão" veste o botão Atualizar ("quase um brasão de poder") */
+.sis-bt.melhor{border-color:#6b5620;box-shadow:inset 3px 0 0 var(--ouro);
+  background:linear-gradient(90deg,#2a2312 0%,#1a1710 62%,#0c1830 100%)}
+.sis-bt.melhor b{color:#f5d76e}
+.sis-bt.melhor small{color:#e8b93c}
+/* a preferência da animação: discreta, alinhada, sem o botão verde gritando */
+.sis-pref{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;margin-top:6px;
+  border-top:1px solid var(--borda);color:#9fb3d3;font-size:12.5px}
+.chave{position:relative;min-width:74px;padding:5px 12px 5px 30px;border-radius:20px;border:1px solid var(--borda);
+  background:#0c1830;color:#7f96b8;font:inherit;font-size:11.5px;cursor:pointer;text-align:left}
+.chave::before{content:'';position:absolute;left:6px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;
+  background:#3a4a66;transition:background .15s}
+.chave.on{color:#cfe9d6;border-color:#2c6b45;padding:5px 30px 5px 12px;text-align:right}
+/* 3.0.5: aviso de internet limitada (celular) antes de baixar */
+.aviso-limitada{background:#3a2c08;border:1px solid #8a6a1c;color:#f3d98a;border-radius:8px;padding:9px 11px;margin-bottom:12px;line-height:1.4}
+/* 3.0.5 (ordem dele): ligado = bolinha verde à DIREITA, como todo interruptor; à esquerda parecia desligado */
+.chave.on::before{background:var(--verde);left:auto;right:6px}
+/* a janela do assistente */
+.assist-box{width:min(560px,94vw);max-width:560px}
+.assist-escolhas{display:flex;flex-direction:column;gap:8px;margin:4px 0 16px}
+.assist-escolhas:empty{display:none}
+.assist-box .sis-painel{margin:0 0 14px}
+.assist-box .sis-painel .reset-row{margin:0 0 8px}
+.assist-box .ajuda-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+
+/* ===== 3.0.9: PROJETAR COM DUAS TELAS ===== */
+/* a apresentação especial (com gestos para a TV de apoio): moldura verde e o broche "2 telas" */
+#ap-grade .fundo-card.especial{border-color:var(--verde);box-shadow:0 0 0 1px #2e8b5766,0 6px 18px #2e8b5726}
+#ap-grade .fundo-card.especial:hover{border-color:#3fae6f}
+.ap-mini{position:relative}
+.selo-ultra{position:absolute;bottom:6px;right:6px;z-index:2;width:28px;height:28px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;background:#07090ee6;color:#3fae6f;
+  border:1px solid #ffffff26;box-shadow:0 2px 8px #000a,inset 0 0 0 1px #2e8b5733;pointer-events:none}
+.selo-ultra svg{display:block;filter:drop-shadow(0 0 3px #2e8b5780)}
+#ap-grade .fundo-card.especial .ap-info{color:#9fd3b4;opacity:.95}
+/* 3.0.10, pedido dele (18/10 13h08): o cartão das duas telas no CENTRO, com a tela esmaecida e um leve desfoque por
+   trás, "igual quando o Windows dá um pedido de deseja autorizar o administrador". O teclado continua livre (as setas
+   do culto passam); clicar no véu ou Esc fecha sem responder. */
+#dt-veu{position:fixed;inset:0;z-index:119;background:#050a14a6;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  animation:dt-veu .2s ease-out}
+@keyframes dt-veu{from{opacity:0}to{opacity:1}}
+#dt-cartao{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:120;width:380px;display:flex;gap:12px;align-items:flex-start;
+  padding:14px 14px 12px;border-radius:14px;border:2px solid var(--verde);
+  background:radial-gradient(120% 60% at 50% 0%,#ffffff12 0%,#ffffff00 60%),linear-gradient(180deg,#1e2d49,#16233c);
+  box-shadow:0 0 0 1px #2e8b5733,0 0 18px #2e8b5740,0 18px 50px #000c,inset 0 1px 0 #ffffff1a;
+  animation:dt-entra .25s ease-out}
+@keyframes dt-entra{from{opacity:0;transform:translate(-50%,calc(-50% + 8px))}to{opacity:1;transform:translate(-50%,-50%)}}
+#dt-cartao .dt-ico{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:#07090ee6;color:#3fae6f;border:1px solid #ffffff26;box-shadow:inset 0 0 0 1px #2e8b5733,0 2px 8px #000a}
+#dt-cartao .dt-ico svg{filter:drop-shadow(0 0 3px #2e8b5780)}
+#dt-cartao .dt-corpo{flex:1;min-width:0}
+#dt-cartao .dt-tit{font-size:15px;font-weight:700;color:var(--ouro);line-height:1.35}
+#dt-cartao .dt-txt{font-size:13px!important;font-weight:400!important;color:#cdd9ee!important;margin:5px 0 10px!important;line-height:1.45}
+#dt-cartao .dt-txt{font-size:16px;font-weight:700;color:var(--ouro);margin:4px 0 10px}
+#dt-cartao .dt-par{font-size:13px;color:#cdd9ee;margin:7px 0;display:flex;align-items:center;gap:8px}
+#dt-cartao .dt-n{flex:none;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:12px;background:var(--ouro);color:#20242c}
+#dt-cartao .dt-n.dois{background:var(--verde);color:#fff}
+#dt-cartao .dt-acoes{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
+#dt-cartao .dt-acoes .big-btn{padding:7px 13px}
+/* as escolhas SEM palavras: duas TVs com o selo 1 e 2; a escolhida com borda de ouro */
+#dt-cartao.como{width:470px;flex-direction:column;align-items:center;text-align:center}  /* 3.0.12 (ele): tudo centralizado */
+#dt-cartao.como .dt-corpo{width:100%}
+#dt-cartao.como .dt-par{justify-content:center}
+#dt-cartao.como .dt-acoes{justify-content:center}
+#dt-cartao .dt-ops{display:flex;gap:8px;margin-top:10px}
+#dt-cartao .dt-op{flex:1 1 0;min-width:0;padding:8px 5px 6px;border-radius:10px;background:var(--painel);border:1.5px solid var(--borda);
+  display:flex;justify-content:center;transition:border-color .15s,background .15s}
+#dt-cartao .dt-op:hover{background:var(--hover);border-color:#3b5680}
+#dt-cartao .dt-op.on{border-color:var(--ouro);box-shadow:0 0 0 1px #f5d76e55}
+#dt-cartao .dt-op svg{display:block;width:100%;height:auto}
+#dt-cartao .dt-redondo{width:42px;height:42px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  background:var(--painel2);border:1px solid var(--borda);color:var(--txt)}
+#dt-cartao .dt-redondo:hover{background:var(--hover)}
+#dt-cartao .dt-redondo.verde{background:var(--verde);border-color:transparent;color:#fff}
+#dt-cartao .dt-redondo.verde:hover{background:#37a066}
+/* o cabeçalho: nada sem tela de retorno; "Conectar a tela de retorno" quando ela existe e está desligada;
+   a pílula verde "2 telas · vaio" quando está ligada */
+#dt-pilula{display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:600;
+  white-space:nowrap}
+#dt-pilula.on{background:#16233c;border:1px solid #2e8b57;color:var(--txt)}
+#dt-pilula.on:hover{background:var(--hover)}
+#dt-pilula .dt-bola{width:8px;height:8px;border-radius:50%;background:var(--verde);box-shadow:0 0 0 3px #2e8b5740}
+#dt-pilula.conectar{background:var(--painel);border:1px solid #f5d76e99;color:#f3e3a6;animation:dt-pulsa 1.4s ease-out 1}
+#dt-pilula.conectar:hover{background:var(--hover);border-color:var(--ouro)}
+#dt-pilula.reconectando{background:var(--painel);border:1px solid #d9a44199;color:#f3d98a}
+#dt-pilula.reconectando .dt-bola{background:#d9a441;box-shadow:0 0 0 3px #d9a44133}
+@keyframes dt-pulsa{0%{box-shadow:0 0 0 0 #f5d76e88}70%{box-shadow:0 0 0 10px #f5d76e00}100%{box-shadow:none}}
+/* 3.0.9: o anel de foco que sobrava na aba depois de clicar e usar as setas (o operador não deve ver) */
+.tabs .tab:focus,.tabs .tab:focus-visible{outline:none}
+
+/* ===== 3.0.9: O PAINEL "B" (a escolha dele, 17/10 18h01; o arranjo de 18/10 00h50) ===== */
+/* DIREITA = o que sai e o que vem: "1 · Telão", "2 · Tela de retorno" (com duas telas) e a Lista de sempre */
+body.pb-on #painel #estado-barra,body.pb-on #painel #agora,body.pb-on #painel .barra-extras{display:none}
+.pb-n{display:none}
+body.pb-on .preview-box .pb-n{display:flex;position:absolute;top:7px;left:7px;z-index:4;width:24px;height:24px;border-radius:7px;
+  align-items:center;justify-content:center;font-weight:800;font-size:14px;color:var(--ouro);
+  background:linear-gradient(160deg,#14487a,#0f2f5e);border:1.5px solid var(--ouro);box-shadow:0 2px 8px #000a}
+#pb-retorno{display:none}
+body.pb-on.pb-dupla #pb-retorno{display:block;margin-top:8px}
+#pb-retorno .mini{outline:2px solid var(--verde);outline-offset:-2px;background:#0b1526}
+#pb-retorno iframe{border:0;width:1366px;height:768px;transform-origin:0 0;pointer-events:none;position:absolute;left:0;top:0}
+#pb-retorno .prev-selo{color:#cfeedd}
+#pb-retorno .prev-selo b{color:#fff}
+/* CENTRO = o palco do operador, mais alto, e os louvores da apresentação logo embaixo */
+body.pb-on #apr .apr-palco{bottom:64px;flex-wrap:wrap;align-content:flex-start;padding-top:38px;row-gap:26px}
+/* a escadinha mede a largura do PRÓPRIO palco (o painel da direita continua lá) */
+body.pb-on #apr .apr-palco{--d:calc(100cqw - 64px);gap:calc(var(--d) * .025)}
+body.pb-on #apr .apr-grande{width:calc(var(--d) * .47)}
+body.pb-on #apr .apr-lado.px{width:calc(var(--d) * .31)}
+body.pb-on #apr .apr-lado.ant{width:calc(var(--d) * .15)}
+body.pb-on #apr .apr-lado.px .apr-q{outline:2px solid #e6eefb66;outline-offset:3px;border-radius:8px}
+body.pb-on #apr .apr-lado.px .apr-tag{color:#fff;font-weight:600}
+body.pb-on #apr .apr-lado.ant .apr-tag{color:#d5deec;font-size:12.5px;font-weight:600}
+body.pb-on #apr .apr-lado.ant img{opacity:.55}
+body.pb-on #apr .apr-tag{font-size:12.5px}
+#pb-louvores{display:none}
+body.pb-on #pb-louvores{display:flex;flex:0 0 100%;justify-content:center;gap:10px;flex-wrap:wrap}
+body.pb-on #pb-louvores:empty{display:none}
+#pb-louvores .lv{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;font-size:12.5px;font-weight:600;
+  background:var(--painel2);border:1px solid var(--borda);color:#9fb0cc;letter-spacing:.3px}
+#pb-louvores .lv.agora{background:#2a2410;border-color:var(--ouro);color:var(--ouro)}
+#pb-louvores .lv.prox{color:#fff;border-color:#e6eefb66}
+#pb-louvores .lv small{font-weight:500;font-size:10.5px;opacity:.8;text-transform:uppercase;letter-spacing:.8px}
+/* o selo "gestos" no slide que tem gesto da Cris */
+.pb-selo{position:absolute;right:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:20px;
+  font-size:11px;font-weight:700;background:#07090ee6;border:1px solid var(--verde);color:#9ff0bd;box-shadow:0 3px 10px #0008}
+.pb-selo svg{display:block}
+/* FAIXA DE BAIXO = os controles de sempre, com o ‹ › no canto inferior esquerdo */
+#pb-faixa{display:none}
+body.pb-on #pb-faixa{display:flex;position:absolute;left:236px;right:0;bottom:0;height:64px;z-index:5;
+  align-items:center;gap:12px;padding:0 18px;background:var(--painel);border-top:1px solid var(--borda)}
+body.pb-on .apr.escondida #pb-faixa{left:46px}
+#pb-faixa .nav2{flex:0 1 320px;min-width:0;margin:0}
+#pb-faixa .projetar{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#pb-faixa .barra-ferr{flex:none;margin:0}
+#pb-faixa .pb-agora{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:#b9c6dc;white-space:nowrap}
+/* 3.0.10: em 1024x768 a faixa não cabia e a coluna da direita cobria o "Padrão" e o "A+". A faixa encolhe por
+   etapas (app.js marca a classe pela largura) e NENHUM botão some: o Congelar fica só com o ícone (o nome segue na
+   dica) e, mais apertado, sai o "No telão: Slide 1/30" (o painel já mostra o slide no ar). */
+#pb-faixa.apertada{gap:8px;padding:0 10px}
+#pb-faixa.apertada .nav2{flex-basis:250px}
+#pb-faixa.apertada #btn-congelar{font-size:0;gap:0}
+#pb-faixa.apertada #btn-congelar .ico{font-size:14px}
+#pb-faixa.muito .pb-agora{display:none}
+#pb-faixa.muito .nav2{flex-basis:240px}
+#pb-faixa.muito .nav2 .nav{flex-basis:40px}
+#pb-faixa .pb-agora b{color:var(--ouro);font-weight:600}
+/* ARRANJO 1 e 2 (HD 01h20): o palco maior e no meio; o anterior vira uma tira */
+body.pb-on #apr .apr-palco{align-content:center;padding-top:0}
+body.pb-on #apr .apr-grande{width:calc(var(--d) * .55)}
+body.pb-on #apr .apr-lado.px{width:calc(var(--d) * .31)}
+body.pb-on #apr .apr-lado.ant{width:calc(var(--d) * .09)}
+#pb-louvores .lv{cursor:pointer}
+#pb-louvores .lv:hover{border-color:#3b5680;color:#fff}
+#pb-louvores .lv.foi{opacity:.55}
+/* ARRANJO 2: os louvores na coluna da direita, um por linha, no estilo da Lista */
+body.pb-on.pb-a2 #painel #pb-louvores{display:flex;flex-direction:column;flex-wrap:nowrap;gap:4px;margin-top:6px;justify-content:flex-start}
+body.pb-on.pb-a2 #painel #pb-louvores .lv{padding:7px 10px;border-radius:6px;font-size:12px}
+body.pb-on.pb-a2 #painel #pb-louvores .lv small{margin-left:auto;order:2}
+body.pb-on.pb-a2 #apr .apr-grande{width:calc(var(--d) * .57)}
+body.pb-on.pb-a2 #apr .apr-lado.px{width:calc(var(--d) * .32)}
+body.pb-on.pb-a2 #apr .apr-lado.ant{width:calc(var(--d) * .07)}
+/* o item da Lista no tom dos chips (o azul aceso destoava); no telão = a faixa de ouro */
+body.pb-on .fila-item{background:var(--painel2);border:1px solid var(--borda)}
+body.pb-on .fila-item.atual{background:#2a2410;border-color:var(--ouro);box-shadow:inset 3px 0 0 var(--ouro)}
+
+/* ===== 3.0.9: A GEOMETRIA DO PAINEL (HD 18/10 01h30; cores e fundo congelados, só posição e tamanho) =====
+   CENTRO: AGORA ~60% da largura útil; PRÓXIMO ~35% alinhado pelo topo; o ANTERIOR pequeno embaixo do próximo;
+   os louvores embaixo do AGORA; o bloco centralizado na vertical entre o cabeçalho e a faixa de baixo. */
+body.pb-on #apr .apr-palco{display:grid;grid-template-columns:60% 35%;
+  grid-template-areas:"g p" "g a" "c a";grid-template-rows:auto auto auto;column-gap:4%;row-gap:26px;
+  align-content:center;justify-content:center;padding:0 12px}
+body.pb-on #apr .apr-grande{grid-area:g;width:auto;align-self:start}
+body.pb-on #apr .apr-lado.px{grid-area:p;width:auto;align-self:start}
+body.pb-on #apr .apr-lado.ant{grid-area:a;width:60%;justify-self:center;align-self:start;margin-top:8px}
+body.pb-on #pb-louvores{grid-area:c;justify-content:flex-start}
+body.pb-on.pb-a2 #apr .apr-palco{grid-template-areas:"g p" "g a"}
+/* DIREITA com duas telas: ① e ② lado a lado, em meio tamanho; a Lista fica com o resto */
+/* (o painel vira grade de 2 colunas só com as duas telas; nada muda de lugar no DOM) */
+body.pb-on.pb-dupla #painel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);
+  align-content:stretch;column-gap:8px;row-gap:6px}
+body.pb-on.pb-dupla #painel > *{grid-column:1 / -1}
+body.pb-on.pb-dupla #painel > .preview-box:not(#pb-retorno){grid-column:1;grid-row:1}
+body.pb-on.pb-dupla #painel > #pb-retorno{grid-column:2;grid-row:1}
+body.pb-on.pb-dupla #painel > #pb-retorno{margin:0}
+body.pb-on.pb-dupla #painel > .preview-box .mini{width:100%}
+body.pb-on.pb-dupla #painel .prev-selo{font-size:9.5px}
+/* 3.0.10: na lista de slides do louvor, as telas da ANIMAÇÃO das CIAS com a miniatura parada */
+#lista-slides .item.anim{display:flex;align-items:center;gap:10px}
+#lista-slides .anim-mini{flex:none;width:96px;height:54px;border-radius:4px;background:#0b1526;border:1px solid var(--borda)}
+/* 3.0.10 (HD 15h13): em tela estreita a pilula "gestos" cobria o texto da previa PROXIMO: menor e no canto */
+@media (max-width:1100px){.pb-selo{right:3px;bottom:3px;padding:2px 6px;gap:3px;font-size:9.5px}.pb-selo svg{width:11px;height:11px}}
+/* 3.0.10 (a): "Procurando o projetor…" no centro, com a tela esmaecida (o mesmo véu do cartão das duas telas) */
+#pj-veu{position:fixed;inset:0;z-index:119;background:#050a14a6;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#pj-cartao{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:120;width:420px;display:flex;gap:16px;align-items:flex-start;
+  padding:20px 20px 16px;border-radius:14px;border:2px solid var(--ouro);
+  background:radial-gradient(120% 60% at 50% 0%,#ffffff12 0%,#ffffff00 60%),linear-gradient(180deg,#1e2d49,#16233c);
+  box-shadow:0 0 0 1px #f5d76e33,0 0 18px #f5d76e40,0 18px 50px #000c,inset 0 1px 0 #ffffff1a}
+/* 3.0.12 (ele, 24/10: "não pode usar o padrão de cores verdes ali, porque ali é o sistema ICM normal"): o verde é só do
+   modo de duas telas; procurar o projetor é o Sistema normal, então o dourado do painel */
+#pj-cartao .pj-roda{flex:none;width:34px;height:34px;border-radius:50%;border:3px solid #f5d76e44;border-top-color:var(--ouro)}  /* 3.0.12: sem girar sem fim */
+@keyframes pj-gira{to{transform:rotate(360deg)}}
+#pj-cartao .pj-corpo{flex:1;min-width:0}
+#pj-cartao .pj-tit{font-size:17px;font-weight:700;color:var(--ouro)}
+#pj-cartao .pj-txt{font-size:13.5px;color:#cdd9ee;margin:6px 0 14px;line-height:1.5}
+#pj-cartao .pj-acoes{display:flex;align-items:center;justify-content:center;gap:10px}
+#pj-cartao .pj-acoes .big-btn{flex:1 1 0}  /* 3.0.12 (ele): DOIS botoes do mesmo tamanho, sem o link miudo */
+#pj-cartao .pj-ensaio{font-size:12px;color:#7f90ad;text-decoration:underline}
+/* 3.0.12: o selo do vigia de saúde (só aparece quando precisa) */
+#saude-selo{display:none;position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:110;max-width:min(92vw,620px);
+  padding:7px 14px;border-radius:999px;font-size:12.5px;font-weight:600;line-height:1.35;text-align:center;box-shadow:0 6px 20px #000a;pointer-events:auto}
+#saude-selo.on{display:block}
+#saude-selo.atencao{background:#3a2f0b;color:#f5d76e;border:1px solid #f5d76e88}
+#saude-selo.perigo{background:#4a0f0f;color:#ffd5d5;border:1px solid #ff6b6b}
+/* 3.0.12 (ele): o cartão anterior do projetor com a aura dourada do cartão novo */
+.ajuda-box.pj-aura{border-color:#f5d76e88;box-shadow:0 0 0 1px #f5d76e33,0 0 18px #f5d76e40,0 18px 50px #000c}

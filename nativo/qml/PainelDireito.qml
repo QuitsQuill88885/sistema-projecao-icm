@@ -42,6 +42,8 @@ Rectangle {
     signal tirar(int i)
     signal marcar(int i)
     signal arrastar(int de, int para)
+    property bool hdmiForcado: false       // 29/11: HDMI ligado à força pelo botão (sempre com o desfazer à vista)
+    signal desligarHdmi()
 
     readonly property bool emEspera: projetando && !congelado && (vivo === "espera" || vivo === "descanso")
     readonly property bool noAr: projetando && !(vivo === "espera" || vivo === "descanso")
@@ -75,6 +77,11 @@ Rectangle {
                    : pd.classe === "espera" ? [".estado-barra .dot", ".dot", ".estado-barra.espera .dot", ".dot.espera"]
                    : pd.classe === "congelado" ? [".estado-barra .dot", ".dot", ".estado-barra.congelado .dot"]
                    : [".estado-barra .dot", ".dot"]
+        }
+        Caixa {
+            objectName: "desligarHdmi"; visible: pd.hdmiForcado
+            width: col.width; sels: [".big-btn"]; texto: "Desligar HDMI forçado"
+            onClicado: pd.desligarHdmi()
         }
         // 2. a prévia (.preview-box .mini): 16:9, cantos de 8, sombra; o selo embaixo (Prévia / Ao vivo / Em espera / Congelado)
         Item {

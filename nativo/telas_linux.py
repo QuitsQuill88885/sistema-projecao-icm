@@ -7,6 +7,7 @@ ESPELHADO no Cinnamon, o X só mostra uma tela (ou as duas em +0+0) e o telão n
 foi detectado, atrás de extensor) é do modo gestos (modo_gestos.forcar_hdmi) e não entra aqui, como lá.
 
 `rodar` é o subprocess.run (as provas passam um falso: nada mexe nas telas de verdade)."""
+import os
 import re
 import subprocess
 
@@ -51,3 +52,52 @@ def ligar_hdmi(rodar=subprocess.run):
             except Exception:
                 return None
     return None
+
+
+# ---- HDMI FORÇADO: SÓ PELO BOTÃO (29/11, ele: "senão ele fica mandando um HDMI fantasma e fica sem a possibilidade de
+# transmitir na própria tela do operador"). Na igreja a TV passa por extensores e o Vaio vê "disconnected", mas a imagem
+# passa quando a saída é ligada à força (18/10). Nunca chamado sozinho.
+ARQ_MODO = os.path.expanduser("~/.config/icm-gestos/hdmi_modo.txt")      # o mesmo do modo gestos antigo
+
+
+def porta_apagada(rodar=subprocess.run):
+    """(nome, detectada) da porta HDMI que se pode forçar, ou None (sem HDMI, ou já há uma ligada)."""
+    try:
+        hdmis = [s for s in saidas_xrandr(rodar) if s[0].upper().startswith("HDMI")]
+    except Exception:
+        return None
+    if not hdmis or any(s[3] for s in hdmis):
+        return None
+    return hdmis[0][0], hdmis[0][1]
+
+
+def forcar_hdmi(rodar=subprocess.run, arq_modo=ARQ_MODO):
+    """O forcar_hdmi do modo gestos: liga a HDMI apagada à direita da tela do notebook. Devolve o nome, ou None."""
+    porta = porta_apagada(rodar)
+    if not porta:
+        return None
+    nome, detectada = porta
+    interna = next((s for s in saidas_xrandr(rodar) if s[0].upper().startswith(("LVDS", "EDP")) and s[3]), None)
+    lado = ["--right-of", interna[0]] if interna else ["--pos", "0x0"]
+    modos = []
+    try:
+        m = open(arq_modo, encoding="utf-8").read().strip()
+        if m:
+            modos.append(m)
+    except Exception:
+        pass
+    modos += [m for m in ("1366x768", "1280x720", "1024x768") if m not in modos]
+    for t in ([["--auto"]] if detectada else []) + [["--mode", m] for m in modos]:
+        if t[0] == "--mode":
+            rodar(["xrandr", "--addmode", nome, t[1]], capture_output=True, text=True, timeout=10)   # já existe: tudo bem
+        if rodar(["xrandr", "--output", nome] + t + lado, capture_output=True, text=True, timeout=10).returncode == 0:
+            return nome
+    return None
+
+
+def desligar_hdmi(nome, rodar=subprocess.run):
+    """Desfaz o forçado: a saída apaga e o telão volta para a tela do operador."""
+    try:
+        return rodar(["xrandr", "--output", nome, "--off"], capture_output=True, text=True, timeout=10).returncode == 0
+    except Exception:
+        return False

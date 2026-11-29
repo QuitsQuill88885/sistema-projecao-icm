@@ -19,7 +19,7 @@ ARQ_LINUX = "SistemaNativo-linux.zip"                          # no Linux (o Vai
 # só se baixa quando algum mudou. Nunca saem da pasta numa troca de código.
 ARQ_LINUX_DADOS = "SistemaNativo-linux-dados.zip"
 ARQ_LINUX_INDICE = "SistemaNativo-linux-dados.json"
-PREFIXOS_DADOS = ("dados/", "cifras/", "fontes/", "fontes_linux/", "ferramentas/radeon_uvd/", "fundos/", "cache_cias169/")     # as fontes também: quase nunca mudam. 22/11: o conserto da placa (radeon_uvd) viaja com os dados e a troca de código o APAGAVA (10 arquivos no Vaio, restaurados do tar) 22/11 14h40: e os textos.json das CIAS (cache_cias169/, no pacote de dados desde a 4.0.3): a troca de código tirava os 206
+PREFIXOS_DADOS = ("dados/", "cifras/", "fontes/", "fontes_linux/", "ferramentas/radeon_uvd/", "fundos/", "cache_cias169/", "app/")     # as fontes também: quase nunca mudam. 22/11: o conserto da placa (radeon_uvd) viaja com os dados e a troca de código o APAGAVA (10 arquivos no Vaio, restaurados do tar) 22/11 14h40: e os textos.json das CIAS (cache_cias169/, no pacote de dados desde a 4.0.3): a troca de código tirava os 206
 
 
 def linux():

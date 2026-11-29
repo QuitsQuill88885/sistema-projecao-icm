@@ -1,6 +1,6 @@
 #!/bin/bash
 # INSTALA o Sistema Nativo num Linux (o caminho feito à mão no Vaio em 07/11/2026, escrito para refazer igual).
-# Pré-requisito: a 3.0.12 já instalada em ~/Sistema-ICM/sistema-projecao-3.0.12 (os dados vêm dela) e o código do nativo
+# Pré-requisito: o código do nativo com a pasta app/ (os dados e o servidor vêm nela, 29/11) e
 # copiado em ~/Sistema-ICM/nativo (a pasta Nativo do Alpha). Não mexe na 3.0.12 nem no ícone "Sistema ICM".
 # uso:  bash ~/Sistema-ICM/nativo/linux/instalar.sh
 set -e
@@ -14,6 +14,7 @@ mkdir -p "$HOME/.sistema-nativo"
 "$VENV/bin/python" -m pip install -q "PySide6-Essentials==6.9.3" "PySide6-Addons==6.9.3" pypdfium2 "qrcode==8.2"   # 22/11: sem ele o QR do celular saía vazio no Vaio (qr_png engole o erro)
 # 3. o lançador e o menu ("Sistema Nativo")
 cp "$HOME/Sistema-ICM/nativo/linux/sistema-nativo.sh" "$HOME/sistema-nativo.sh"; chmod +x "$HOME/sistema-nativo.sh"
+[ -f "$HOME/gestos-icm.sh" ] && cp "$HOME/Sistema-ICM/nativo/linux/gestos-icm.sh" "$HOME/gestos-icm.sh" && chmod +x "$HOME/gestos-icm.sh"
 mkdir -p "$HOME/.local/share/applications"
 cp "$HOME/Sistema-ICM/nativo/linux/sistema-nativo.desktop" "$HOME/.local/share/applications/"
 # 4. a PLACA (12/11/2026): placa AMD antiga (driver radeon) recebe o conserto do verdão e do congelamento do vídeo, como
@@ -32,7 +33,7 @@ fi
 #    medido 12/11). Sem tela gráfica (só SSH), pula.
 cd "$HOME/Sistema-ICM/nativo"
 if [ -n "$DISPLAY" ]; then
-    SISTEMA_APP="$HOME/Sistema-ICM/sistema-projecao-3.0.12" QT_QPA_PLATFORM=xcb NATIVO_SO_LOCAL=1 NATIVO_SAIR_EM=8 \
+    SISTEMA_APP="$([ -f "$HOME/Sistema-ICM/nativo/app/sistema.py" ] && echo "$HOME/Sistema-ICM/nativo/app" || echo "$HOME/Sistema-ICM/sistema-projecao-3.0.12")" QT_QPA_PLATFORM=xcb NATIVO_SO_LOCAL=1 NATIVO_SAIR_EM=8 \
       "$VENV/bin/python" sistema_nativo.py --janela 2>&1 | grep -E "de pé em|Traceback|Error" || true
 else
     echo "sem tela gráfica: a conferência de 8 s fica para depois (abra pelo menu)"

@@ -1,0 +1,746 @@
+<!doctype html><html lang="pt-br"><head>
+<meta charset="utf-8"><title>Projeção — ICM Iperó</title>
+<style>
+/* font-display: BLOCK, não swap. Com `swap` o navegador pinta o título na
+   fonte de reserva do Windows NA HORA e só troca pela Bebas quando ela chega.
+   A Bebas é estreita e alta, e o tamanho do título é calibrado para ela; a
+   reserva (Arial) é larga e redonda, então o título aparecia gordo, gigante e
+   sem delicadeza — na parede, na frente da igreja. Com `block` o título espera
+   a fonte certa (fração de segundo, e só na primeira vez) em vez de mostrar a
+   errada. Um instante sem título é melhor que um título errado no telão. */
+@font-face{font-family:'Bebas';src:url('fontes/bebas.otf');font-display:block}
+/* AS CINCO FONTES DO SISTEMA
+   ---------------------------------------------------------------------
+   Tudo o que a projecao precisa vem DENTRO do pacote: o programa nao
+   pergunta nada ao Windows e nao depende de fonte instalada.
+
+   O desenho e a OUTFIT, sob SIL Open Font License. Escolhida depois de
+   comparar seis geometricas livres com a Futura Hv BT -- a fonte que os
+   PowerPoints da igreja declaram 21.168 vezes -- linha por linha, na tela
+   real, no fundo real.
+
+   PESO 700, nao 800. No 800 a letra fica grossa demais e passa sensacao de
+   negrito; foi o que ele viu no telao.
+
+   E O ESPACAMENTO E PARTE DA FONTE AQUI. No peso 700 a Outfit e' mais
+   estreita que a Futura, e sem espacamento a linha encolhe, quebra em outro
+   ponto e o louvor muda de numero de slides.
+
+   Sao DOIS espacamentos, e essa separacao importa: 70% da folga vai entre
+   as LETRAS e 30% entre as PALAVRAS. Na primeira tentativa joguei tudo
+   entre as letras, e o resultado foi o contrario do esperado -- cada
+   palavra virou um bloco solido e o texto pareceu mais grudado ainda.
+
+   NAO MEXA nos valores sem medir de novo: eles nao sao estetica, sao o que
+   faz a quebra de linha cair onde a igreja esta acostumada.
+
+   A escolha foi confirmada em consulta -- Isaias 34:1, Mateus 27:54 e
+   Daniel 2:20 -- e esta registrada no memorial.
+   --------------------------------------------------------------------- */
+@font-face{font-family:'Sistema A1';font-weight:400;font-style:normal;font-display:block;
+  src:url('fontes/Outfit.ttf') format('truetype-variations');}
+@font-face{font-family:'Sistema A2';font-weight:400;font-style:italic;font-display:block;
+  src:url('fontes/Outfit.ttf') format('truetype-variations');}
+@font-face{font-family:'Sistema A3';font-weight:700 900;font-style:normal;font-display:block;
+  src:url('fontes/Outfit.ttf') format('truetype-variations');}
+@font-face{font-family:'Sistema A4';font-weight:700 900;font-style:italic;font-display:block;
+  src:url('fontes/Outfit.ttf') format('truetype-variations');}
+@font-face{font-family:'Sistema A5';font-weight:500;font-style:normal;font-display:block;
+  src:url('fontes/Outfit.ttf') format('truetype-variations');}
+/* o que faz a linha ocupar o mesmo tanto que a do presbiterio.
+   O scaleY estica a letra na vertical sem alargar a linha: medida, a altura da
+   maiuscula ja bate (72 contra 71 px), mas a proporcao da Outfit deixa o texto
+   com cara de achatado no telao. Esticar 6% resolve a impressao sem mexer em
+   onde a linha quebra -- que e' o que nao pode mudar. */
+#lou-txt,#bib-txt,#livre,#bib-multi,#fim-tag{
+  font-weight:700;letter-spacing:.005em;word-spacing:.018em}
+#lou-txt .bloco,#bib-txt .fitw,#livre .fitw,#bib-multi .fitw{
+  transform:scaleY(1.06);transform-origin:center}
+*{margin:0;padding:0;box-sizing:border-box}
+/* NADA aqui se seleciona. Um arrasto sem querer no telão pinta a letra de azul
+   na frente da congregação — e na prévia dá para copiar o texto, que também
+   não faz sentido nenhum. */
+html,body{height:100%;background:#000;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* PALCO 16:9 fixo e centralizado (letterbox) -> texto e fundo sempre alinhados */
+#tela{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+      width:min(100vw,177.78vh);height:min(100vh,56.25vw);
+      background:#000 center/100% 100% no-repeat;overflow:hidden;container-type:size}
+.camada{position:absolute;inset:0;transition:opacity var(--fade,0ms) ease}
+#fundo-fx{position:absolute;inset:0;opacity:0;pointer-events:none}
+/* 3.0.7 — o PALCO da animacao dentro da tela: do tamanho do slide (16:9, inteiro, como o center/contain do fundo) */
+#palcos{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.palco{position:absolute;left:50%;top:50%;width:min(100vw,177.778vh);height:min(100vh,56.25vw);transform:translate(-50%,-50%)}
+.palco .pm{position:absolute;inset:0}
+.palco .pr{position:absolute}
+.palco .ps{position:absolute;inset:0}
+.palco img{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* a CIFRA no telao (#27, ensaio do grupo): monoespacada — a coluna E o acorde */
+#cifra-tela{position:absolute;inset:12% 6% 6% 6%;display:none;overflow:hidden}
+#cifra-tela pre{font-family:Consolas,'Courier New',monospace;font-size:3.05cqh;
+  line-height:1.32;color:#fff;margin:0;white-space:pre;font-weight:700;
+  text-shadow:0 2px 6px #000a}
+#cifra-tela .ac{color:#ffd75e}
+#cifra-pag{position:absolute;right:2.6%;bottom:2.4%;color:#fff;opacity:.8;
+  font:700 2.6cqh 'Sistema A3',sans-serif;display:none}
+.oculto{opacity:0}
+.txt{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;
+     text-align:center;line-height:1.3;text-shadow:0 2px 8px #000a;padding:0 5.5%}
+.linha{display:block}
+#bib-ref,#lou-tit{font-family:'Bebas',sans-serif;letter-spacing:.3px;text-transform:uppercase;white-space:nowrap}
+#bib-ref{color:#f5d76e;font-size:6.9cqh}
+#lou-tit{color:#fff3a3;font-size:6.4cqh}
+/* 3.0.10 o "Glorifica dourado" (o CSS exato do esboço que ele escolheu) */
+#lou-tit .n{color:#f5d76e}
+#lou-tit .bar{color:#f5d76e;opacity:.85;margin:0 .06em}
+#lou-tit .ant{opacity:.8}
+#lou-tit .sep{display:inline-block;width:.06em;height:.9em;background:#f5d76e;opacity:.7;margin:0 .5em;vertical-align:-.08em}
+#bib-txt{font-family:'Sistema A4','Sistema A3',sans-serif;color:#fff;font-style:italic;font-size:5.55cqh;flex-direction:column;gap:.15em}
+/* (18/08) o versículo voltou à caixa MISTA, como na Bíblia impressa — decisão
+   do Samuel revendo o #32; o texto da ARC já vem limpo, com o "NO princípio"
+   tradicional das aberturas de capítulo. O louvor continua em maiúsculas. */
+/* CALIBRADO NA TRANSMISSÃO OFICIAL (louvor 129, fotos de 10/08/2026, medidas
+   por script, não no olho): letra 4,36% da altura da tela, avanço entre
+   linhas 11,05%, bloco começando a 19% da largura. Dava 6.4cqh com pouco ar;
+   o oficial é letra um pouco MENOR com MUITO mais respiro (avanço = 2,5x a
+   letra). Os três números abaixo saem dessas medidas:
+     5.75cqh  -> maiúscula visual 4,36% (com o scaleY 1.06)
+     1.815    -> avanço 11,05% (1.815em x 1.06)
+     15.2%    -> borda esquerda do bloco a 19% da tela  */
+#lou-txt{font-family:'Sistema A3',sans-serif;color:#fff;font-size:5.75cqh;flex-direction:column;text-transform:uppercase;align-items:flex-start}
+#lou-txt .bloco{text-align:left;display:inline-block;width:76%;margin-left:15.2%}
+/* PALAVRA SOLTA: linha comprida nao cabe na largura do telao e quebra, e a
+   sobra caía sozinha embaixo -- uma palavra no meio do vazio, que foi o que ele
+   viu no culto ("palavra meio solta, espaco desperdiçado").
+   `balance` reparte a linha em duas metades parelhas em vez de encher a
+   primeira e largar o resto; `pretty` fica antes como reserva para navegador
+   que so' conhece esse. Nao muda dado nenhum -- e' so' como a linha se dobra. */
+#lou-txt .bloco .linha{display:block;line-height:var(--lh,1.815);margin:0;
+  text-wrap:pretty;text-wrap:balance}
+#lou-txt .label-coro{display:block;color:#ffff00;font-style:italic;font-size:.72em;letter-spacing:1px;margin-bottom:.12em}
+#lou-txt .mk{color:#ffff00}
+/* wrapper de medição p/ auto-ajuste (shrink-to-fit) */
+.fitw{display:flex;flex-direction:column;gap:.12em;max-width:100%}
+/* "fim" no canto inferior direito do último slide do louvor */
+/* o "3 de 4" da prévia do celular: grande o bastante pra ler na telinha */
+#pos-tag{position:absolute;left:1.6%;bottom:2.4%;display:none;color:#fff;
+  background:rgba(8,14,26,.62);border-radius:1.2vw;padding:.5vw 2vw;
+  font:700 3.4vw/1.5 'Sistema A3',sans-serif;letter-spacing:.05em;z-index:60}
+#fim-tag{position:absolute;right:2.6%;bottom:2.4%;font-family:'Sistema A3',sans-serif;color:#fff;
+         opacity:.72;font-size:3.4cqh;letter-spacing:.5px;display:none;text-shadow:0 2px 6px #000b}
+#grande{inset:0;font-family:'Bebas',sans-serif;color:#fff;font-size:24cqh;
+        font-variant-numeric:tabular-nums;letter-spacing:2px;text-shadow:0 4px 24px #000c;flex-direction:column}
+/* O RÓTULO DO CRONÔMETRO — "Momento de oração", "Vigília".
+   Herdava a Bebas do número: condensada, maciça, um letreiro. Para o momento
+   de oração isso grita. O número continua Bebas (ele TEM que ser lido lá do
+   fundo); o rótulo passa para a Outfit em peso médio, menor e bem espaçado —
+   é a mesma família do louvor, só que falando baixo. */
+#grande small{font-family:'Sistema A5','Sistema A1',sans-serif;font-weight:500;
+  font-size:3.6cqh;color:#f5d76e;letter-spacing:.42em;text-indent:.42em;
+  text-transform:uppercase;margin-bottom:2.6cqh;opacity:.93}
+/* padding maior que o .txt padrão (5,5%): aviso curto crescia até encostar na
+   borda — medido 86,6% da largura no "desligue o celular". Nada de telão bate
+   na moldura. */
+#livre{top:12%;height:76%;font-family:'Sistema A3',sans-serif;color:#fff;font-size:6cqh;flex-direction:column;text-shadow:0 2px 10px #000c;padding:0 9%}
+#livre .fitw{gap:.22em;align-items:center;text-align:center}
+#livre .mk{font-weight:900;font-size:1.25em;letter-spacing:1px;margin-bottom:.42em;display:block}
+.mk{color:#ffff00}   /* trecho/título amarelo (louvor, texto, avisos) */
+#livre .mk{font-weight:900}
+/* AVISO EM LISTA É TABELA, NÃO PARÁGRAFO.
+   Centrando cada linha por si, "Cultos da semana" saía com cada linha
+   começando num ponto diferente — medido na tela: 6,8%, 15,8%, 16,1%, 20,9%
+   e 24,7% da largura. Agora as colunas se alinham entre si e o BLOCO inteiro
+   é que fica centrado; o horário sai dourado e com dígito de largura fixa,
+   então os dois-pontos ficam um debaixo do outro. */
+#livre .tab{display:grid;column-gap:1.1em;row-gap:.2em;align-items:baseline;
+            justify-content:center;text-align:left}
+#livre .tab .cel{white-space:nowrap}
+#livre .tab .cel.hora{font-variant-numeric:tabular-nums;text-align:center;color:#f5d76e}
+/* lista sem separador (aniversariantes, nomes): mesma margem esquerda p/ todos */
+#livre .lista{display:flex;flex-direction:column;gap:.2em;text-align:left}
+/* ---- ESTILO LIMPO (1 Padrão): faixa no topo (2%..17%) ---- */
+.e-limpo #bib-ref{top:2.2%;height:14.5%}
+.e-limpo #bib-txt{top:22%;height:74%}
+.e-limpo #lou-tit{top:2.2%;height:14.5%;left:14.5%;right:1.5%}
+.e-limpo #lou-txt{top:18%;height:76%}   /* idem: a sobra se reparte em cima e embaixo */
+/* ---- ESTILO MAPA (mundo): faixa Bíblia 16.5%, Louvor 3% ---- */
+.e-mapa #bib-ref{top:16.5%;height:10%}
+.e-mapa #bib-txt{top:27.5%;height:70%}
+.e-mapa #lou-tit{top:3%;height:9%;left:13.5%;right:1.5%}
+/* O bloco é CENTRADO nesta caixa (align-items:center do .txt). Depois da
+   quebra dos slides longos, quase todo louvor tem 4 ou 5 linhas — e o texto
+   passou a sobrar espaço embaixo e nada em cima. A caixa agora começa mais
+   baixo e termina antes: o que sobra fica repartido dos dois lados, que é a
+   margem que o Samuel pediu. */
+.e-mapa #lou-txt{top:16%;height:78%}
+/* ---- MULTI-VERSÍCULO: vários juntos, referência dourada + texto branco itálico ---- */
+#bib-multi{font-family:'Sistema A3',sans-serif;flex-direction:column;align-items:center;
+           justify-content:center;text-align:left;padding:0 4% 0 5%}
+/* 3.0.6 (ordem dele, 11/10): "aumentar explodiu tudo" com vários versículos. Medido (sonda_multi.py): na 3.0.4 o A+
+   DIMINUÍA (3 versículos: 5,00% -> 3,23% da altura) e, com a bissecção, ficava parado. A caixa começava em 20%, mas no
+   estilo limpo a referência de cima nem aparece aqui (cada versículo traz a sua): agora ela usa a tela de 6% a 96%,
+   e o A+ aperta o respiro entre linhas e versículos (--vm-lh, --vm-gap) para a letra ter de onde crescer. */
+.e-limpo #bib-multi{top:6%;height:90%}
+.e-mapa #bib-multi{top:28%;height:69%}
+#bib-multi .fitw{align-items:flex-start;gap:0}
+#bib-multi .vm-ref{color:#f5d76e;font-weight:900;display:block;margin-top:var(--vm-gap,.5em);line-height:1.1}
+#bib-multi .vm-ref.first{margin-top:0}
+#bib-multi .vm-txt{color:#fff;font-family:'Sistema A4','Sistema A3',sans-serif;font-style:italic;display:block;line-height:var(--vm-lh,1.18);margin-top:.05em}
+</style></head>
+<body>
+<div id="tela" class="e-limpo">
+  <!-- o fundo NOVO entra por esta camada, em fade; o corte seco pra tela de
+       espera (depois do último louvor/animação) era o background trocando
+       na hora enquanto só o TEXTO sabia atravessar suave. -->
+  <div id="fundo-fx"></div>
+  <div id="palcos"></div>
+  <div class="camada" id="cam">
+    <div class="txt" id="bib-ref"></div>
+    <div class="txt" id="bib-txt"></div>
+    <div class="txt" id="lou-tit"></div>
+    <div class="txt" id="lou-txt"></div>
+    <div class="txt" id="grande"><small></small><span></span></div>
+    <div class="txt" id="livre"></div>
+    <div class="txt" id="bib-multi"></div>
+    <div id="fim-tag">fim</div>
+    <!-- "3 de 4": SÓ na prévia do celular (?previa=1). O operador de lá
+         precisa saber qual tela está no ar; a congregação não vê isto. -->
+    <div id="pos-tag"></div>
+    <div id="cifra-tela"><pre></pre></div>
+    <div id="cifra-pag"></div>
+  </div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const tela=$('#tela'), cam=$('#cam');
+// 3.0.10: o título do louvor no "Glorifica dourado" (escolha dele, 18/10): 69 / 9990 | TÍTULO. Cada pedaço por
+// textContent (o título vem de dado, nunca vira HTML).
+// A FOLGA da etiqueta "LOUVOR" (18/10): a ponta inclinada dela chega a 33,6% da largura na altura do título (medido nos
+// estilos limpo e mapa, 1280x720) e o título comprido, centrado, começava em cima dela. Fica o centro de sempre; só
+// quando o começo do texto passaria de 34,8% para a esquerda ele ganha recuo, e se aí não couber à direita a letra encolhe.
+// a ponta muda com o estilo (medido 18/10 em 1280x720): no limpo a etiqueta inclinada chega a 33,6% (x=430); no mapa
+// o 'Louvor' pequeno termina em 14,9% (x=191). + ~1,2% de folga.
+const TIT_MIN_ESTILO = { 'e-limpo': 0.348, 'e-mapa': 0.161 }, TIT_MAX = 0.985;
+function folgaTitulo(){
+  el.tit.style.paddingLeft = ''; el.tit.style.fontSize = '';
+  const r = document.createRange(); r.selectNodeContents(el.tit);
+  const caixa = () => { const rs = [...r.getClientRects()]; return rs.length ? { l: Math.min(...rs.map(q => q.left)), d: Math.max(...rs.map(q => q.right)) } : null; };
+  const W = innerWidth, TIT_MIN = TIT_MIN_ESTILO[document.getElementById('tela').className] || 0.348;
+  let px = parseFloat(getComputedStyle(el.tit).fontSize);
+  for (let n = 0; n < 30; n++) {
+    el.tit.style.paddingLeft = '';
+    const c = caixa(); if (!c) return;
+    const falta = TIT_MIN * W - c.l;
+    if (falta > 0) el.tit.style.paddingLeft = 'calc(5.5% + ' + Math.ceil(2 * falta) + 'px)';   // centrado: o recuo anda a metade
+    const c2 = caixa();
+    if (!c2 || c2.d <= TIT_MAX * W) return;
+    px *= 0.96; el.tit.style.fontSize = px + 'px';
+  }
+}
+function poeTitulo(e){
+  el.tit.style.display='flex';
+  if(!e.num1){ el.tit.textContent=e.titulo; folgaTitulo(); folgaDeNovo(); return; }
+  el.tit.textContent='';
+  const sp=(c,t)=>{ const x=document.createElement('span'); x.className=c; if(t!=null) x.textContent=t; el.tit.appendChild(x); };
+  sp('n', e.num1);
+  if(e.num2){ sp('bar','/'); sp('ant', e.num2); }
+  sp('sep');
+  el.tit.appendChild(document.createTextNode(e.tituloSo || ''));
+  folgaTitulo(); folgaDeNovo();
+}
+// a letra Bebas pode chegar DEPOIS da medida (a largura muda): mede de novo quando as fontes terminam e no quadro seguinte
+function folgaDeNovo(){ requestAnimationFrame(folgaTitulo); try { document.fonts.ready.then(folgaTitulo); } catch (x) {} }
+addEventListener('resize', folgaTitulo);
+const el={ref:$('#bib-ref'),bib:$('#bib-txt'),tit:$('#lou-tit'),lou:$('#lou-txt'),multi:$('#bib-multi'),
+          grandeS:$('#grande small'),grandeV:$('#grande span'),grande:$('#grande'),livre:$('#livre'),fim:$('#fim-tag'),
+          pos:$('#pos-tag'),cifra:$('#cifra-tela'),cifraPag:$('#cifra-pag')};
+// prévia do celular? (o iframe do controle abre projecao.html?previa=1)
+const PREVIA = new URLSearchParams(location.search).has('previa');
+let timerInt=null, relogioInt=null, ULT=null, fadeT=null;
+// cursor: aparece ao mexer o mouse, some sozinho após 3s (limpo p/ congregação, sem pânico p/ operador)
+const standalone = (window.top===window.self);
+if(standalone){
+  let hideT;
+  const mostrar=()=>{ document.body.style.cursor=''; clearTimeout(hideT); hideT=setTimeout(()=>{document.body.style.cursor='none';},3000); };
+  addEventListener('mousemove', mostrar); mostrar();
+}
+
+function limpar(){
+  for(const k of ['ref','bib','tit','lou','livre','multi']) el[k].style.display='none';
+  el.grande.style.display='none'; el.fim.style.display='none'; el.pos.style.display='none'; el.cifra.style.display='none'; el.cifraPag.style.display='none';
+  clearInterval(timerInt); clearInterval(relogioInt); timerInt=relogioInt=null;
+}
+// monta uma linha; trechos entre  saem AMARELOS (ex.: "(BIS)", "(2X)")
+function montarLinha(str){
+  const s=document.createElement('span'); s.className='linha';
+  String(str).split('').forEach((p,i)=>{
+    if(i%2){ const y=document.createElement('span'); y.className='mk'; y.textContent=p; s.appendChild(y); }
+    else if(p) s.appendChild(document.createTextNode(p));
+  });
+  return s;
+}
+function linhas(cont, arr){ cont.innerHTML=''; cont.style.display='flex';
+  const w=document.createElement('div'); w.className='fitw';
+  for(const l of arr) w.appendChild(montarLinha(l));
+  cont.appendChild(w); }
+// Avisos: o título (marcado, amarelo) fica centrado; o CORPO, quando é lista,
+// vira tabela alinhada. Sem isto "Cultos da semana" ficava com cada linha
+// começando num lugar — foi o que o Samuel chamou de "tudo desalinhado".
+const SEP_AVISO=/\s+[—–-]\s+/;
+const EH_HORA=/^\d{1,2}[:h]\d{2}$/;
+function montarAviso(cont, arr){
+  cont.innerHTML=''; cont.style.display='flex';
+  const w=document.createElement('div'); w.className='fitw';
+  const tit=[], corpo=[];
+  for(const l of (arr||[])) (String(l).indexOf('')>=0 ? tit : corpo).push(l);
+  tit.forEach(l=>w.appendChild(montarLinha(l)));
+  const cel=corpo.map(l=>String(l).split(SEP_AVISO).map(s=>s.trim()));
+  const cols=cel.length?Math.max.apply(null,cel.map(c=>c.length)):0;
+  // tabela só quando a lista REALMENTE é tabular (2+ linhas, todas com o mesmo
+  // número de partes) — uma frase solta com travessão continua sendo frase
+  const tabular = corpo.length>=2 && cols>=2 && cel.every(c=>c.length===cols);
+  if(tabular){
+    const t=document.createElement('div'); t.className='tab';
+    t.style.gridTemplateColumns='repeat('+cols+',auto)';
+    cel.forEach(c=>c.forEach(v=>{
+      const d=document.createElement('span');
+      d.className='cel'+(EH_HORA.test(v)?' hora':''); d.textContent=v; t.appendChild(d);
+    }));
+    w.appendChild(t);
+  } else if(corpo.length>=3){
+    const b=document.createElement('div'); b.className='lista';
+    corpo.forEach(l=>b.appendChild(montarLinha(l)));
+    w.appendChild(b);
+  } else {
+    corpo.forEach(l=>w.appendChild(montarLinha(l)));
+  }
+  cont.appendChild(w);
+}
+/* O fundo atravessa em FADE (o corte seco pra tela de espera era aqui): o
+   fundo novo entra pela camada #fundo-fx com a MESMA duração do texto, e só
+   depois vira o fundo de verdade. Com fade 0 continua instantâneo. */
+let FUNDO_ATUAL=null, FUNDO_T=null;
+const fx=document.querySelector('#fundo-fx');
+/* TUDO o que pinta o fundo do telão passa por aqui — o fundo do louvor E a tela
+   pronta das CIAS. Relatório da igreja, 05/10/2026: a tela das CIAS era pintada
+   direto em #tela, sem passar por FUNDO_ATUAL. Voltando para o texto, fundo()
+   achava que o fundo já era o certo, saía sem repintar, e a ANIMAÇÃO FICAVA DE
+   FUNDO COM A LETRA POR CIMA (item 3). E, sem passar pela camada de esmaecer,
+   a tela das CIAS entrava e saía no CORTE SECO (item 2: "nós somos o Sistema
+   ICM, não o Glorifica, para dar coisa dura assim"). Teste:
+   ferramentas\testes\test_sistema_telao.py */
+function trocaFundo(alvo){
+  if(alvo===FUNDO_ATUAL) return;
+  // troca no meio de outra (operador clicando rápido): a que estava entrando vira
+  // o fundo na hora e a nova esmaece por cima dela — nunca reaparece a anterior
+  if(FUNDO_T){ clearTimeout(FUNDO_T); FUNDO_T=null; if(FUNDO_ATUAL!==null) tela.style.background=FUNDO_ATUAL; }
+  FUNDO_ATUAL=alvo;
+  const ms=parseFloat(getComputedStyle(cam).getPropertyValue('--fade'))||0;
+  if(ms<=0){ tela.style.background=alvo; fx.style.transition='none'; fx.style.opacity='0'; return; }
+  fx.style.transition='none'; fx.style.opacity='0'; fx.style.background=alvo;
+  void fx.offsetWidth;                     // firma o estado antes de animar
+  fx.style.transition='opacity '+ms+'ms ease';
+  fx.style.opacity='1';
+  FUNDO_T=setTimeout(()=>{ FUNDO_T=null; tela.style.background=alvo; fx.style.transition='none'; fx.style.opacity='0'; }, ms+50);
+}
+function fundo(url){ trocaFundo(url?`#000 url('${url}') center/100% 100% no-repeat`:'#000'); }
+/* TELA PRONTA — a animação das CIAS e o slide do PowerPoint.
+   A imagem JÁ é a tela inteira (título, letra e arte), então ela não se soma a
+   nada: só aparece. Vai INTEIRA, sem esticar, porque as telas das CIAS são 4:3
+   (1440x1080, as 337) e o telão é 16:9 — esticar engordaria a letra e o desenho
+   em 33%. O que sobra dos lados fica preto, como num telão de cinema.
+   ESTE MODO FALTAVA: o Sistema mandava modo:'slide' e nenhum caso o atendia, de
+   modo que a animação das CIAS caía no vazio e o telão ficava PRETO. Era por
+   isso que o Samuel nunca tinha visto a função das CIAS funcionar. */
+function telaPronta(url){ trocaFundo(url?`#000 url('${url}') center/contain no-repeat`:'#000'); }
+/* 3.0.7 — A ANIMACAO DENTRO DA MESMA TELA (o (4/5), ordem dele 11/10 17h20).
+   Ate a 3.0.6 cada clique de animacao do PowerPoint era uma TELA a mais: o barco e o coracao da filha de Jairo
+   pareciam slides repetidos e o movimento sumia. Agora o slide e um PALCO: o fundo parado (e.mov.base) + as camadas
+   que se mexem, e a linha do tempo EXATA do pptx (ferramentas/movimento_do_pptx.py): esmaecer, aparecer, revelar,
+   girar, crescer e caminho, com a mesma duracao e o mesmo atraso. e.passo diz em que clique o operador esta:
+   0 = o que roda sozinho ao entrar; +1 toca o clique seguinte; qualquer outro numero vai DIRETO ao estado
+   (voltar desfaz o ultimo clique, como no PowerPoint). Os acrescimos nossos (pulsar, pop) vem em e.mov.extras.
+   Cada camada: .pm (caminho, em % do slide) > .pr (giro, no centro da forma) > .ps (crescer/pulsar) > img. */
+let PALCO=null;
+function limparPalco(ms){
+  if(!PALCO) return;
+  const velho=PALCO.el; clearTimeout(PALCO.t0); PALCO=null;
+  velho.style.transition='opacity '+(ms||0)+'ms ease'; velho.style.opacity='0';
+  setTimeout(()=>velho.remove(), (ms||0)+60);
+}
+function _efeitosDoPasso(mov,k){
+  const efs=(mov.passos[k]||[]).slice();
+  (mov.extras||[]).forEach(x=>{ if(x.passo===k) efs.push(x); });
+  return efs;
+}
+function _anima(f, cam){
+  if(!cam) return [];
+  const m=cam, r=m.firstChild, sc=r.firstChild, img=sc.firstChild;
+  const ini=f.ini||0, dur=Math.max(1,f.dur||1), suave=f.suave?'ease-in-out':'linear';
+  const A=(el,kf,o)=>el.animate(kf,Object.assign({delay:ini,duration:dur,fill:'forwards'},o||{}));
+  const out=[];
+  if(f.classe==='entr'){
+    out.push(A(img,[{visibility:'visible'},{visibility:'visible'}]));
+    if(f.efeito==='esmaecer') out.push(A(img,[{opacity:0},{opacity:1}],{fill:'both'}));
+    if(f.efeito==='revelar'){
+      const de={up:'inset(100% 0 0 0)',down:'inset(0 0 100% 0)',left:'inset(0 0 0 100%)',right:'inset(0 100% 0 0)'}[f.lado]||'inset(100% 0 0 0)';
+      out.push(A(img,[{clipPath:de},{clipPath:'inset(0 0 0 0)'}],{fill:'both'}));
+    }
+  } else if(f.classe==='exit'){
+    if(f.efeito==='esmaecer') out.push(A(img,[{opacity:1},{opacity:0}]));
+    if(f.efeito==='revelar'){
+      const ate={up:'inset(0 0 100% 0)',down:'inset(100% 0 0 0)',left:'inset(0 100% 0 0)',right:'inset(0 0 0 100%)'}[f.lado]||'inset(0 0 100% 0)';
+      out.push(A(img,[{clipPath:'inset(0 0 0 0)'},{clipPath:ate}]));
+    }
+    // sai = opacidade 0 CONSTANTE a partir do fim do efeito. Degrau no ultimo quadro (visibility 'hidden' ou
+    // step-end) NAO serve: no fill o Chrome/Edge para em 0,99999 e nunca chega ao degrau (o teste pegou: o coracao
+    // cinza nunca sumia depois do giro).
+    out.push(A(img,[{opacity:0},{opacity:0}],{delay:ini+dur,duration:1}));
+  } else if(f.efeito==='girar'){
+    out.push(A(r,[{transform:'rotate(0deg)'},{transform:'rotate('+f.graus+'deg)'}],{easing:suave,composite:'add'}));
+  } else if(f.efeito==='crescer'){
+    const e=f.escala||[1,1];
+    out.push(A(sc,[{transform:'scale(1,1)'},{transform:'scale('+e[0]+','+e[1]+')'}],{easing:suave,composite:'add'}));
+  } else if(f.efeito==='caminho'){
+    const pts=f.caminho&&f.caminho.length?f.caminho:[[0,0]];
+    out.push(A(m,pts.map(p=>({transform:'translate('+(p[0]*100)+'%,'+(p[1]*100)+'%)'})),{easing:suave,composite:'add'}));
+  } else if(f.efeito==='pulsar'){            // NOSSO (pedido dele 17h21): o coracao vermelho bate
+    const e=f.escala||1.08;
+    out.push(sc.animate([{transform:'scale(1)'},{transform:'scale('+e+')'},{transform:'scale(1)'}],
+      {delay:ini,duration:f.dur||1100,iterations:Infinity,easing:'ease-in-out',composite:'add'}));
+  } else if(f.efeito==='pop'){               // NOSSO: o balao cresce um tico junto com o esmaecer oficial
+    out.push(sc.animate([{transform:'scale('+(f.de||0.85)+')'},{transform:'scale(1)'}],
+      {delay:ini,duration:dur,easing:'cubic-bezier(.34,1.56,.64,1)',composite:'add'}));
+  }
+  return out;
+}
+function tocarPasso(k, direto){
+  if(!PALCO) return;
+  clearTimeout(PALCO.t0);
+  // clique no meio da animacao anterior: ela termina na hora (o PowerPoint faz assim)
+  PALCO.anims.forEach(a=>{ try{ if(a.effect.getTiming().iterations!==Infinity) a.finish(); }catch(_){} });
+  PALCO.passo=k;
+  _efeitosDoPasso(PALCO.mov,k).forEach(f=>{
+    _anima(f, PALCO.cams[f.alvo]).forEach(a=>{
+      PALCO.anims.push(a);
+      if(!direto) return;
+      try{ if(a.effect.getTiming().iterations===Infinity) a.currentTime=f.ini||0; else a.finish(); }catch(_){}
+    });
+  });
+}
+function montarPalco(e, ms){
+  limparPalco(ms);
+  telaPronta(e.mov.base);
+  const mov=e.mov, el=document.createElement('div'); el.className='palco';
+  // quem ENTRA em algum momento comeca escondido; o resto comeca a vista (o PowerPoint faz assim)
+  const primeiro={};
+  mov.passos.forEach(p=>p.forEach(f=>{ if(!(f.alvo in primeiro)) primeiro[f.alvo]=f.classe; }));
+  const cams={};
+  (mov.camadas||[]).forEach(c=>{
+    const m=document.createElement('div'); m.className='pm';
+    const r=document.createElement('div'); r.className='pr';
+    r.style.cssText='left:'+(c.x*100)+'%;top:'+(c.y*100)+'%;width:'+(c.w*100)+'%;height:'+(c.h*100)+'%;transform-origin:'+(c.cx*100)+'% '+(c.cy*100)+'%';
+    const sc=document.createElement('div'); sc.className='ps'; sc.style.transformOrigin=(c.cx*100)+'% '+(c.cy*100)+'%';
+    const img=document.createElement('img'); img.src=c.src; img.alt='';
+    if(c.id!==null && primeiro[c.id]==='entr') img.style.visibility='hidden';
+    sc.appendChild(img); r.appendChild(sc); m.appendChild(r); el.appendChild(m);
+    if(c.id!==null) cams[c.id]=m;
+  });
+  $('#palcos').appendChild(el);
+  PALCO={src:e.src, mov, el, cams, anims:[], passo:0, t0:null};
+  const alvo=Math.max(0, Math.min(mov.passos.length-1, e.passo|0));
+  if(ms>0){ el.style.opacity='0'; void el.offsetWidth; el.style.transition='opacity '+ms+'ms ease'; el.style.opacity='1'; }
+  if(alvo>0){ for(let k=0;k<=alvo;k++) tocarPasso(k,true); return; }
+  // o que roda sozinho comeca quando a tela terminou de entrar (o PowerPoint espera a transicao)
+  PALCO.t0=setTimeout(()=>{ if(PALCO && PALCO.el===el) tocarPasso(0,false); }, ms||0);
+}
+// auto-ajuste: reduz a fonte até o conteúdo caber na caixa (nenhum louvor/versículo quebra)
+/* Ajusta a fonte para o texto SEMPRE caber inteiro na caixa.
+   A escala do A-/A+ entra ANTES do ajuste: aumentar aumenta, mas nunca deixa cortar. */
+/* O AVANÇO DE LINHA CEDE ESPAÇO PARA A LETRA CRESCER.
+   1.815 é a medida da transmissão oficial e é o padrão — a igreja vê assim.
+   Mas num slide de 8 ou 9 linhas o texto já enche a tela, e aumentar a letra
+   não tinha de onde tirar espaço: o A+ não mudava um pixel.
+   Quando o operador pede MAIOR, o respiro entre as linhas encolhe um pouco
+   (nunca abaixo de 1.5, que é onde a leitura à distância começa a sofrer) e
+   a letra usa esse espaço. Pedindo MENOR, o respiro volta ao normal. */
+function avancoLinha(escala){
+  const e = escala || 1;
+  return e <= 1 ? 1.815 : Math.max(1.5, 1.815 / Math.pow(e, 0.55));
+}
+function fit(box, cqh, escala, crescer, linhasRef){
+  const w = box.firstElementChild; if(!w) return;
+  let base = Math.max(6, cqh/100*tela.clientHeight * (escala || 1));
+  // linhasRef = maior slide do louvor: todos os slides ficam no MESMO tamanho (não "pula")
+  if(linhasRef > 0){
+    // 1.815 = o avanço de linha do louvor (line-height do .bloco .linha);
+    // tem que andar JUNTO com o CSS, senão o teto mente.
+    //
+    // O A+ ENTRA AQUI TAMBÉM, e é por isso que ele antes não funcionava: em
+    // louvor de muitas linhas (o "TENHO UMA CANDEIA" é um) o teto vencia
+    // sempre, e aumentar a letra não mudava um pixel. Agora o teto sobe junto
+    // — e quem impede o texto de vazar continua sendo o encolhe-até-caber
+    // logo abaixo, que nunca deixa cortar.
+    const teto = box.clientHeight / (linhasRef * avancoLinha(escala)) * (escala || 1);
+    if(teto < base) base = Math.max(6, teto);
+  }
+  let px = base;
+  box.style.fontSize = px+'px';
+  // largura ÚTIL: clientWidth inclui o respiro lateral, e comparar com ele
+  // deixava o texto avançar por cima da margem sem ninguém reclamar
+  const cs0 = getComputedStyle(box);
+  const larg = box.clientWidth - parseFloat(cs0.paddingLeft||0) - parseFloat(cs0.paddingRight||0);
+  const cabe = ()=> w.scrollHeight - box.clientHeight <= 1 && w.scrollWidth - larg <= 1;
+  /* 3.0.5 — "AUMENTAR DIMINUÍA" (ordem dele, 11/10): o versículo já encostando nas laterais, o A+ deixava a letra
+     MENOR. Causa: com a letra maior o texto quebra em MAIS linhas, e o encolher-na-proporção (altura/altura) passava
+     do ponto e caía abaixo do tamanho de antes. Agora: busca, por bissecção, o MAIOR tamanho que cabe entre 6 px e o
+     pedido. Pedido maior = intervalo maior = resultado nunca menor. Continua nunca cortando. */
+  if(!cabe()){
+    let lo = 6, hi = px;
+    for(let i=0;i<16 && hi - lo > 0.5;i++){
+      const meio = (lo + hi) / 2;
+      box.style.fontSize = meio+'px';
+      if(cabe()) lo = meio; else hi = meio;
+    }
+    px = lo; box.style.fontSize = px+'px';
+  }
+  // Uma linha "quebrou" quando ela virou duas: aviso com a frase partida no meio
+  // ("Culto de Senhoras —" numa linha e "19:30" na outra) fica feio, mesmo cabendo.
+  const quebrou = () => {
+    // mede as LINHAS de verdade: com o aviso em tabela, w.children é a grade
+    // inteira e ela sempre pareceria "quebrada", travando o crescer
+    const finas = w.querySelectorAll('.linha, .cel');
+    for(const el of (finas.length ? finas : w.children)){
+      // mede quem REALMENTE tem o texto: o título do aviso mora dentro de um
+      // .mk com margem própria, e a margem entrava na conta — a linha parecia
+      // quebrada sem ter quebrado, e o crescer nunca saía do lugar
+      const alvo = (el.children.length === 1 && el.firstElementChild) ? el.firstElementChild : el;
+      const lh = parseFloat(getComputedStyle(alvo).lineHeight) || (px * 1.42);
+      if(alvo.offsetHeight > lh * 1.6) return true;
+    }
+    return false;
+  };
+  // sobrou espaço (ex.: só 1 versículo)? cresce até preencher, sem passar do limite
+  //
+  // O TETO DO AVISO ERA 1,7 E ISSO É GRANDE DEMAIS. Medido no telão: o
+  // "ATENÇÃO — desligue o celular" chegava a 8,51% da altura da tela, quase o
+  // DOBRO da letra do louvor oficial (4,36%), e a linha ocupava 86,6% da
+  // largura. Aviso é recado, não letreiro: com 1,15 um aviso de uma palavra
+  // ainda ganha corpo, e o de duas linhas fica maior que o louvor sem virar
+  // outra coisa na mesma tela (o título já sai 1,25x maior que o corpo).
+  if(crescer && px >= base - 0.5 && !quebrou()){
+    const teto = base * (crescer === 'aviso' ? 1.15 : 2.2);
+    for(let i=0;i<18;i++){
+      const tentativa = px * 1.06; if(tentativa > teto) break;
+      box.style.fontSize = tentativa+'px';
+      if(!cabe() || quebrou()){ box.style.fontSize = px+'px'; break; }
+      px = tentativa;
+    }
+  }
+}
+
+function aplicar(e){
+  if(e.estilo) tela.className = 'e-'+e.estilo;
+  ULT = ['biblia','louvor','texto','bibmulti'].includes(e.modo) ? e : null;   // p/ re-ajustar quando fontes carregam / tela muda
+  const fade = e.transicao ? (e.fade||600) : 0;
+  cam.style.setProperty('--fade', fade+'ms');
+  // 3.0.7: o MESMO slide com outro passo nao troca a tela: toca o clique seguinte, ou vai direto ao estado pedido
+  if(e.modo==='slide' && e.mov && PALCO && PALCO.src===e.src && typeof e.passo==='number'){
+    if(e.passo===PALCO.passo+1) tocarPasso(e.passo,false);
+    else if(e.passo!==PALCO.passo) montarPalco(Object.assign({},e),0);
+    return;
+  }
+  const render=()=>{
+    limpar();
+    if(!(e.modo==='slide' && e.mov)) limparPalco(fade);
+    if(e.modo==='preto'){ fundo(''); }
+    else if(e.modo==='fundo'){ fundo(e.fundo); }
+    else if(e.modo==='slide' && e.mov){ montarPalco(e, fade); }   // 3.0.7: slide com animacao dentro
+    else if(e.modo==='slide'){ telaPronta(e.src); }   // CIAS e PowerPoint
+    else if(e.modo==='cifra'){                        // ensaio do grupo (#27)
+      fundo(e.fundo);
+      if(e.titulo){ el.tit.style.display='flex'; el.tit.textContent=e.titulo; }
+      const esc=t=>(t||'').split('&').join('&amp;').split('<').join('&lt;');
+      let h='';
+      for(const par of (e.pares||[])){
+        if(par[0]) h+='<span class="ac">'+esc(par[0])+'</span>'+String.fromCharCode(10);
+        h+=esc(par[1])+String.fromCharCode(10);
+      }
+      el.cifra.querySelector('pre').innerHTML=h;
+      el.cifra.style.display='block';
+      el.cifraPag.textContent=e.pag||''; el.cifraPag.style.display='block';
+    }
+    else if(e.modo==='biblia'){
+      fundo(e.fundo); el.ref.style.display='flex'; el.bib.style.display='flex';
+      el.ref.textContent=e.ref||''; linhas(el.bib, e.linhas||[]); fit(el.bib, e.tam||5.55, e.escala);
+    }
+    else if(e.modo==='bibmulti'){
+      fundo(e.fundo); el.multi.style.display='flex'; el.multi.innerHTML='';
+      const w=document.createElement('div'); w.className='fitw';
+      (e.itens||[]).forEach((it,i)=>{
+        const r=document.createElement('span'); r.className='vm-ref'+(i===0?' first':''); r.textContent=it.ref; w.appendChild(r);
+        const t=document.createElement('span'); t.className='vm-txt'; t.textContent=it.texto; w.appendChild(t);
+      });
+      // começa no tamanho natural do versículo e só DIMINUI conforme entram mais (nunca estoura)
+      // A+ pedido: o respiro cede espaço para a letra (nunca abaixo de 1,04 entre linhas e 0,2 entre versículos)
+      const es=Math.max(1, e.escala||1);
+      el.multi.style.setProperty('--vm-lh', Math.max(1.04, 1.18/Math.pow(es,0.6)).toFixed(3));
+      el.multi.style.setProperty('--vm-gap', Math.max(0.2, 0.5/Math.pow(es,1.5)).toFixed(3)+'em');
+      el.multi.appendChild(w); fit(el.multi, e.tam||5.55, e.escala);
+    }
+    else if(e.modo==='louvor'){
+      fundo(e.fundo);
+      if(e.titulo) poeTitulo(e);
+      // Sem a faixa do título o bloco oficial SOBE: na transmissão as linhas
+      // vão de 18,2% a 88,9% (rótulo CORO acima delas), contra 19,6%–90,3%
+      // com faixa. Sem esta folga o slide de CORO (rótulo + 7 linhas) não
+      // cabia e o auto-ajuste encolhia a letra — media 8,8% de avanço na tela
+      // quando o oficial mantém os mesmos 11,05% do slide com faixa.
+      el.lou.style.top = e.titulo ? '' : '9%';
+      el.lou.style.height = e.titulo ? '' : '82%';
+      el.lou.style.display='flex'; el.lou.className='txt';
+      el.lou.innerHTML=''; const bloco=document.createElement('div'); bloco.className='bloco';
+      // o rótulo diz TAMBÉM qual repetição é esta ("CORO · 2ª de 3"). Sem isso
+      // o slide repetido era idêntico ao primeiro e ninguém sabia onde estava.
+      if(e.label || e.selo){
+        const lb=document.createElement('span'); lb.className='label-coro';
+        // REGRA DO SAMUEL (18/08, fechada): coro sem repetição = "CORO";
+        // coro com bis = "CORO 2x"; repetição fora do coro = "cantar 2x";
+        // "repete o hino" quando o livro manda repetir inteiro. O contador
+        // "1ª de N" MORREU de vez — nem o operador precisa (ele vê a prévia).
+        const vezes = e.selo === 'bis' ? '2x' : e.selo;   // bis = 2x
+        let t = '';
+        if (e.selo === 'hino') t = (e.label ? e.label + ' · ' : '') + 'repete o hino';
+        else if (e.label && e.selo) t = e.label + ' ' + vezes;      // "CORO 2x"
+        else if (e.label) t = e.label;                              // "CORO"
+        else if (e.selo) t = 'cantar ' + vezes;                     // "cantar 2x"
+        lb.textContent = t; bloco.appendChild(lb);
+      }
+      (e.linhas||[]).forEach(l=>bloco.appendChild(montarLinha(l)));
+      bloco.style.setProperty('--lh', avancoLinha(e.escala));
+      el.lou.appendChild(bloco); fit(el.lou, e.tam||6.4, e.escala, false, e.linhasRef);
+      if(e.fim && (e.linhas||[]).length) el.fim.style.display='block';   // "fim" no último slide
+      // "3 de 4" — só na prévia do celular (a congregação nunca vê)
+      if(PREVIA && e.pos && e.de){ el.pos.textContent = e.pos + ' de ' + e.de; el.pos.style.display='block'; }
+      else el.pos.style.display='none';
+    }
+    else if(e.modo==='texto'){
+      fundo(e.fundo); el.livre.style.display='flex';
+      // telas padrão têm faixa no topo: o texto se encaixa ABAIXO dela sozinho
+      const comBarra = e.zona === 'barra';
+      el.livre.style.top = comBarra ? '22%' : '10%';
+      el.livre.style.height = comBarra ? '72%' : '80%';
+      // aviso costuma ter 2 ou 3 linhas curtas: sem CRESCER ele ficava boiando
+      // minúsculo no meio da tela, ilegível do fundo da igreja
+      montarAviso(el.livre, e.linhas||[]); fit(el.livre, e.tam||6, e.escala, 'aviso');
+    }
+    else if(e.modo==='relogio'){
+      fundo(e.fundo); el.grande.style.display='flex';
+      const DIAS=['DOMINGO','SEGUNDA-FEIRA','TERÇA-FEIRA','QUARTA-FEIRA','QUINTA-FEIRA','SEXTA-FEIRA','SÁBADO'];
+      const MES=['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+      const tick=()=>{const d=new Date();
+        el.grandeS.textContent=DIAS[d.getDay()]+' · '+d.getDate()+' DE '+MES[d.getMonth()]+' DE '+d.getFullYear();
+        el.grandeV.textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+      tick(); relogioInt=setInterval(tick,1000);
+    }
+    else if(e.modo==='timer'){
+      fundo(e.fundo); el.grande.style.display='flex'; el.grandeS.textContent=e.rotulo||'';
+      if(e.parado){ el.grandeV.textContent=e.texto||'0:00'; return; }
+      const fim=e.fimTs;
+      const tick=()=>{let s=Math.max(0,Math.round((fim-Date.now())/1000));
+        el.grandeV.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); if(s<=0) clearInterval(timerInt);};
+      tick(); timerInt=setInterval(tick,250);
+    }
+  };
+  clearTimeout(fadeT);   // cancela um fade pendente: comando novo sempre vence o antigo
+  if(fade){ cam.classList.add('oculto'); fadeT = setTimeout(()=>{render();cam.classList.remove('oculto');}, fade*0.5); }
+  else { render(); cam.classList.remove('oculto'); }
+}
+// janela PRÓPRIA do Sistema: recebe pelo canal (não existe "window.opener" aqui)
+/* 3.0.9: PROJETAR COM DUAS TELAS. Só a janela PRÓPRIA do telão obedece (a prévia do painel também ouve o canal).
+   identificar: o número gigante por alguns segundos, como o "Identificar" do Windows (só quando o operador
+   aperta Sim, Identificar ou Trocar; nunca sozinho no meio do louvor).
+   papel: depois do "Trocar", este HDMI vira a TV de APOIO: o retorno.html cobre o telão; desfazer tira a capa. */
+function duasTelas(d){
+  if(!(d && (d.tipo==='identificar' || d.tipo==='papel'))) return false;
+  if(location.search.indexOf('nativo=1')<0) return true;
+  if(d.tipo==='identificar'){
+    // o quadradinho do "Identificar" do Windows, nas cores do Sistema: azul, borda e número em ouro
+    let o=document.getElementById('ident-num');
+    if(!o){ o=document.createElement('div'); o.id='ident-num';
+      o.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#05070d8c;opacity:0;transition:opacity .35s;pointer-events:none;font-family:"Segoe UI",sans-serif';
+      document.body.appendChild(o); }
+    o.innerHTML='<div style="width:46vh;height:46vh;border-radius:6vh;background:linear-gradient(160deg,#14487a,#0f2f5e);border:.7vh solid #f5d76e;box-shadow:0 4vh 12vh #000c;display:flex;flex-direction:column;align-items:center;justify-content:center">'+
+      '<div style="font-size:30vh;font-weight:800;line-height:1;color:#f5d76e">'+d.n+'</div>'+
+      '<div style="font-size:3.6vh;color:#eaf0fb;margin-top:1.5vh;letter-spacing:.04em">'+(d.rotulo||'')+'</div></div>';
+    setTimeout(()=>{ o.style.opacity='1'; }, 20); clearTimeout(duasTelas.t);   // setTimeout: o rAF para em janela de fundo
+    duasTelas.t=setTimeout(()=>{ o.style.opacity='0'; }, d.ms||3000);
+  } else {
+    let f=document.getElementById('papel-apoio');
+    if(d.apoio && !f){ f=document.createElement('iframe'); f.id='papel-apoio'; f.src='retorno.html?local=1';
+      f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:9000;background:#05070d';
+      document.body.appendChild(f); }
+    if(!d.apoio && f) f.remove();
+  }
+  return true;
+}
+try{ const c=new BroadcastChannel('sistema-projecao');
+     c.onmessage = e => { try{ const d=typeof e.data==='string'?JSON.parse(e.data):e.data; if(!duasTelas(d)) aplicar(d); }catch(_){} }; }catch(e){}
+window.addEventListener('message', ev=>{ try{
+  const d = typeof ev.data==='string'?JSON.parse(ev.data):ev.data;
+  if(d && d.tipo==='fullscreen'){ telaCheiaNoProjetor(); return; }
+  aplicar(d);
+}catch(e){} });
+// na janela PRÓPRIA do Sistema quem posiciona é o Windows — nada de pedir permissão ao navegador
+const JANELA_PROPRIA = location.search.indexOf('nativo=1') >= 0;
+// tela cheia NA TELA DO PROJETOR (API oficial de janelas — nada de simular teclas do Windows)
+async function telaCheiaNoProjetor(){
+  if(JANELA_PROPRIA || document.fullscreenElement) return;
+  let alvo=null;
+  try{
+    if('getScreenDetails' in window){
+      const sd=await window.getScreenDetails();
+      alvo = sd.screens.find(s=>!s.isInternal && s!==sd.currentScreen) || sd.currentScreen;
+    }
+  }catch(e){}
+  try{ await document.documentElement.requestFullscreen(alvo?{screen:alvo}:undefined); }
+  catch(e){ try{ await document.documentElement.requestFullscreen(); }catch(_){} }
+}
+document.body.addEventListener('dblclick',()=>{ if(!document.fullscreenElement) telaCheiaNoProjetor(); else document.exitFullscreen(); });
+// a janela de projeção fica na frente e rouba o foco (sem tela secundária) -> repassa as teclas p/ o controle
+const CMD={ArrowRight:'prox',' ':'prox',ArrowLeft:'ant','+':'mais','=':'mais','-':'menos',p:'descanso',b:'preto',f:'freeze'};
+let canalCmd=null; try{ canalCmd=new BroadcastChannel('sistema-projecao'); }catch(e){}
+addEventListener('keydown',e=>{
+  const c=CMD[e.key.length===1?e.key.toLowerCase():e.key]; if(!c) return;
+  e.preventDefault();
+  if(window.opener){ try{window.opener.postMessage({tipo:'cmd',cmd:c},'*');}catch(_){} }
+  if(canalCmd){ try{ canalCmd.postMessage({tipo:'cmd',cmd:c}); }catch(_){} }   // janela própria
+});
+// tenta tela cheia ao abrir (herda o gesto do clique que abriu a janela)
+if(standalone){ addEventListener('load',()=>{ setTimeout(telaCheiaNoProjetor,200); }); }
+/* FONTE PRIMEIRO, MEDIDA DEPOIS.
+   O fit() mede o texto para achar o tamanho que cabe. Se ele medir enquanto a
+   Outfit ainda não chegou, mede com a fonte de reserva do Windows — que é mais
+   larga — e grava um tamanho errado: a letra sai ridícula e a linha quebra em
+   outro lugar. E some sozinho no dia seguinte, porque aí a fonte já está no
+   cache — foi por isso que o defeito parecia ir e voltar.
+   Reaparece TODA VEZ que o Sistema é instalado de novo: arquivo novo, cache
+   vazio, a fonte chega depois da primeira medida.
+   `document.fonts.ready` SOZINHO NÃO RESOLVE: com font-display:block a face só
+   começa a baixar quando algum texto a usa, então o ready pode resolver antes
+   disso, quando ainda não havia nada pendente. Aqui eu PEÇO as faces na mão e
+   só remeço depois que elas chegam de verdade. */
+const FACES = ['400 100px "Sistema A1"', 'italic 400 100px "Sistema A2"',
+               '700 100px "Sistema A3"', 'italic 700 100px "Sistema A4"',
+               '500 100px "Sistema A5"', '100px "Bebas"'];
+function remedir(){ if(ULT) aplicar(Object.assign({},ULT,{transicao:false})); }
+if(document.fonts){
+  Promise.all(FACES.map(f => document.fonts.load(f).catch(()=>null)))
+    .then(()=> document.fonts.ready).then(remedir).catch(()=>{});
+  if(document.fonts.ready) document.fonts.ready.then(remedir);
+}
+let rzT; addEventListener('resize',()=>{ clearTimeout(rzT); rzT=setTimeout(()=>{ if(ULT) aplicar(Object.assign({},ULT,{transicao:false})); },150); });
+if(window.opener) try{ window.opener.postMessage({tipo:'proj-pronta'},'*'); }catch(e){}
+// janela própria: avisa o controle pelo canal que já pode receber o conteúdo
+if(JANELA_PROPRIA){ try{ const c2=new BroadcastChannel('sistema-projecao'); c2.postMessage({tipo:'proj-pronta'}); }catch(e){} }
+</script></body></html>

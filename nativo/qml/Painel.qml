@@ -295,6 +295,8 @@ ApplicationWindow {
         x: parent.width - width; y: cab.height
         width: 348; height: parent.height - y
         projetando: !controle.semProjetor && !controle.telaoFechado
+        hdmiForcado: controle.hdmiForcado !== ""
+        onDesligarHdmi: controle.desligarHdmiForcado()
         modoApr: painel.aba === 5 && controle.apresAberta !== ""     // o "Painel B" (body.pb-on) da 3.0.13
         congelado: controle.congeladoAgora
         vivo: controle.vivoTipo
@@ -486,8 +488,10 @@ ApplicationWindow {
         function negrito(s) { return s.split("<b>").join("<b><font color=\"" + pb.color + "\">").split("</b>").join("</font></b>") }
         botoes: [{ texto: procurando.running ? "Procurando…" : "Procurar novamente", sels: [".big-btn", ".big-btn.ouro"], nome: "procurarProjetor" },
                  { texto: "Continuar assim", sels: [".big-btn"], nome: "continuarAssim" }]
+                 .concat(controle.podeForcarHdmi ? [{ texto: "Forçar HDMI", sels: [".big-btn"], nome: "forcarHdmi" }] : [])
         onBotao: (i) => { if (i === 0) { if (!procurando.running) { procurando.start(); controle.procurarProjetor() } }
-                          else controle.continuarAssim() }
+                          else if (i === 1) controle.continuarAssim()
+                          else controle.forcarHdmi() }
         Timer { id: procurando; interval: 1500 }
         Letra { id: medeEsp0; visible: false; px: veuProj.pp["font-size"]; text: "xx" }
         Letra { id: medeEsp1; visible: false; px: veuProj.pp["font-size"]; text: "x x" }
@@ -533,6 +537,12 @@ ApplicationWindow {
             width: parent.width; quebra: Text.WordWrap; textFormat: Text.StyledText
             px: veuProj.pp["font-size"]; color: veuProj.pp.color; linha: veuProj.pp["line-height"]
             text: veuProj.negrito("Depois, clique em <b>Procurar novamente</b> — a projeção será enviada automaticamente.")
+        }
+        Letra {                                   // 29/11: TV ligada por extensor e o notebook não a vê
+            visible: controle.podeForcarHdmi
+            width: parent.width; quebra: Text.WordWrap; textFormat: Text.StyledText
+            px: veuProj.pp["font-size"]; color: veuProj.pp.color; linha: veuProj.pp["line-height"]
+            text: veuProj.negrito("TV por extensor que não aparece? <b>Forçar HDMI</b> liga a saída mesmo assim.")
         }
         Item { width: 1; height: T.estilo([".ajuda-box p:last-of-type"], false)["margin-bottom"] }
     }

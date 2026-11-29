@@ -17,7 +17,7 @@ PASTAS_DADOS = ["fontes", "fontes_linux",
                 # 12/11: o conserto do driver da placa (radeon, o verdão e o congelamento) vai com o pacote, para o
                 # linux/instalar.sh pôr em qualquer máquina com placa AMD antiga. 1,2 MB: viaja com os dados (só quando muda)
                 "ferramentas/radeon_uvd"]
-FORA = ("__pycache__",)
+FORA = ("__pycache__", "app_base")      # app_base vai como app/ no pacote de dados (29/11)
 # 08/11 (teste dele no Vaio: "cadê a conferência absoluta"): os DADOS que mudaram depois da 3.0.12 (a letra conferida
 # de 03/11, os selos do livro e as cifras escondidas) vão no pacote, tirados da 3.0.13 na hora de montar (nenhuma cópia
 # parada no git para envelhecer). No Vaio ficam em <programa>/dados e o cerebro.dado() os prefere. 2,4 MB.
@@ -38,8 +38,29 @@ WEB = ["controle.html"]
 CIFRA = "cifras/acordes.json"
 
 
+# 29/11 (ele: "a nova deve conter tudo sempre sem depender de nada da antiga"): o que a 4.0 lia da pasta da 3.0.x vai em
+# app/. O servidor e as páginas são os do Linux (linux/app_base, os que rodam no Vaio); o resto é da árvore do Windows.
+APP_BASE = os.path.join(NAT, "linux", "app_base")
+APP_PASTAS = ["fundos", "fontes", "gestos", "apresentacoes"]
+APP_DADOS = ["biblia.js", "fundos.js", "galeria.js", "louvores.js", "repeticoes.js", "repetidos.js", "sugestoes.js",
+             "temas.js", "tipologia.js", "gestos.js", "cifras_ocultas.json", "previa_cias43.json"]
+
+
+def arquivos_app():
+    out = ["app/" + f for f in sorted(os.listdir(APP_BASE)) if os.path.isfile(os.path.join(APP_BASE, f))]
+    for d in APP_PASTAS:
+        for raiz, subs, fs in os.walk(os.path.join(APP_313, d)):
+            subs[:] = [x for x in subs if x not in FORA]
+            out += ["app/" + os.path.relpath(os.path.join(raiz, f), APP_313).replace(os.sep, "/") for f in sorted(fs)
+                    if not f.endswith((".bak", ".pyc")) and ".antes" not in f and "_antes_" not in f]
+    return out + ["app/dados/" + d for d in APP_DADOS if os.path.exists(os.path.join(APP_313, "dados", d))]
+
+
 def fonte(r):
     """O arquivo de origem de um item do pacote (o código daqui; os dados, da 3.0.13)."""
+    if r.startswith("app/"):
+        base = os.path.join(APP_BASE, r[4:])
+        return base if os.path.isfile(base) else os.path.join(APP_313, *r[4:].split("/"))
     if r.startswith("dados/"):
         return os.path.join(APP_313, "dados", r[6:])
     if r.startswith("web/"):
@@ -68,7 +89,7 @@ def arquivos_dados():
     # 22/11: as imagens da galeria de fundos (o galeria.js aponta para fundos/galeria/...); no Vaio vencem as da pasta da 3.0.12
     gal = os.path.join(APP_313, "fundos", "galeria")
     out += ["fundos/galeria/" + f for f in sorted(os.listdir(gal))] if os.path.isdir(gal) else []
-    return out + _das_pastas(PASTAS_DADOS)
+    return out + arquivos_app() + _das_pastas(PASTAS_DADOS)
 
 
 def _das_pastas(pastas):
