@@ -90,7 +90,7 @@ Item {
         text: l.textFormat === Text.RichText ? "<div style='line-height:" + (l.alturaLinha / l.k).toFixed(2) + "px'>" + l.text + "</div>" : l.text
         color: l.color; textFormat: l.textFormat
         // a letra inteira num objeto só. No desenho nativo o Qt ARREDONDA o tamanho para px inteiro (13,42 mede igual a 13,
-        // medido 08/11 no PC de casa e no Vaio): a letra fica no inteiro e o espaço entre as letras recebe a diferença, para a
+        // medido 08/11 no Alpha e no Vaio): a letra fica no inteiro e o espaço entre as letras recebe a diferença, para a
         // linha ter a MESMA largura desenhada (a do Windows), sem esticar a imagem da letra
         // (propriedade por propriedade, como sempre foi: montar a letra num Qt.font inteiro mudava a franja do texto colorido
         // no Windows, medido 08/11 no "CIAS")

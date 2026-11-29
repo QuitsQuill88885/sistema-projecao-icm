@@ -64,7 +64,7 @@ QSurfaceFormat.setDefaultFormat(fmt)
 
 class DepositoApres(QQuickImageProvider):
     """O DEPÓSITO das imagens da apresentação (image://apres/<caminho>), 07/11/2026. No Vaio (E-450) abrir um slide
-    custa 110-180 ms e as camadas animadas até 650 ms (medido, ferramentas/medir_imagens_apres.py); no PC de casa, 15-30 ms.
+    custa 110-180 ms e as camadas animadas até 650 ms (medido, ferramentas/medir_imagens_apres.py); no Alpha, 15-30 ms.
     O slide no ar, o de trás e o da frente ficam abertos na memória (QImage, que o telão e a prévia dividem); o da frente
     é aberto numa linha de fundo enquanto o atual está no ar. Nenhum efeito muda: só a hora em que a imagem é lida."""
     def __init__(self):
@@ -211,7 +211,7 @@ CULTOS_PADRAO = [
     {"dia": 6, "nome": "Culto de Doutrina", "hora": "19:30", "on": True},
     {"dia": 6, "nome": "Madrugada", "hora": "06:00", "on": True},
 ]
-# 10/11 (): a folha em BC7 pela textura nossa (textura_bc.py; o leitor de .ktx do Qt não desenha BC7).
+# 10/11 (consulta 549): a folha em BC7 pela textura nossa (textura_bc.py; o leitor de .ktx do Qt não desenha BC7).
 # DESLIGADO por padrão: NATIVO_BC7=1 liga, e só vale onde o PySide expõe o QRhi (senão segue a folha em PNG).
 TEX_BC = False
 if os.environ.get("NATIVO_BC7") == "1":
@@ -1005,6 +1005,7 @@ class Controle(QObject):
         self.importou.connect(self._importou)
         self.cif = cerebro.Cifras()        # a CIFRA: só o índice do acordes.json fica na memória (0,7 MB)
         self.cif_tela = None               # a cifra no telão: {"pags", "p", "titulo"}
+        self.cifra_pele = None             # 29/11: a cifra SOBRE o slide normal: (louvor, tom, chave) enquanto ligada
         # ONDE ESTÁ O TELÃO (peça "escolher a tela", 07/11/2026): ver posicionar()
         self._telao = self._retjan = self._painel = None
         # "Fechar telão" pelo celular (fecharprojecao da 3.0.x): a janela some e o posicionar NÃO a reabre sozinho; o
@@ -1263,6 +1264,19 @@ class Controle(QObject):
         self.esperaMudou.emit()
         self.mudou.emit()
 
+    @Slot(int)
+    def escolherEspera(self, k):
+        """23/11 (lista dele 22/11, áudio 4: "se você clicar uma vez na tela de espera, ao invés de ele mostrar a tela de espera
+        que você está escolhendo (...) tem que clicar uma cacetada de vezes"; "não é pra ser essa verde, é pra ser dourada"):
+        UM clique define a tela de espera E já a mostra no telão (vivo = espera: o cartão fica com a moldura DOURADA)."""
+        L = self.A.lista_fundos(self.estilo)
+        if not 0 <= k < len(L):
+            return
+        self.definirEspera(k)
+        self._fc_chave = None
+        self.descanso()
+        self.mudou.emit()
+
     # ---- ADICIONAR / APAGAR FUNDO (mostrarAddFundo e apagarFundo do app.js). A lista dos "meus fundos" e a dos escondidos
     # são as da 3.0.12 (icm_fundos, icm_ocultos); o nativo grava no nativo.json dele e nunca escreve na config da 3.0.12.
     # A imagem acrescentada vira um ARQUIVO em nativo_fundos (nome = md5); apagar tira da lista e não apaga arquivo nenhum.
@@ -1362,7 +1376,7 @@ class Controle(QObject):
         if i < 0:
             return []
         p = self.A.da_vez(i)
-        c169 = self.A.cias169(p) if self.anim_ligada else None
+        c169 = self.A.cias169(p) if self._anim(i) else None
         if c169:                      # as telas 16:9 da fonte: a miniatura é o slide inteiro do PowerPoint
             n = len(c169)
             # 15/11 (ele na EBD): a prévia ESCRITA também, como nos outros louvores: as 2 primeiras linhas da tela
@@ -1373,7 +1387,7 @@ class Controle(QObject):
                             "txt": "\n".join(ls[:2]) + ("…" if len(ls) > 2 else ""),
                             "img": QUrl.fromLocalFile(leve(t["src"], "jpg") or t["src"]).toString()})      # o .jpg leve (09/11)
             return out
-        an = self.A.animacao(p) if self.anim_ligada else None
+        an = self.A.animacao(p) if self._anim(i) else None
         if an:
             n = len(an)
             # 20/11 (pedido dele): as CIAS só 4:3 também mostram o pedacinho da letra, como um louvor normal
@@ -1561,8 +1575,9 @@ class Controle(QObject):
         """A tarja embaixo da prévia (atualizarAgora do app.js:2416), com as mesmas palavras."""
         v = self.vivo
         if v == "louvor" and self.idx >= 0:
-            tot = self.A.telas_do_louvor(self.idx, self.anim_ligada)
-            return "Slide %d/%d%s — %s" % (self.slide + 1, tot, " (fim)" if self.slide == tot - 1 else "", self.A.louvores[self.idx]["titulo"])
+            tot = self.A.telas_do_louvor(self.idx, self._anim(self.idx))
+            return "Slide %d/%d%s%s — %s" % (self.slide + 1, tot, " (fim)" if self.slide == tot - 1 else "",
+                                           " · com cifra" if self._pele(self.idx) else "", self.A.louvores[self.idx]["titulo"])
         if v == "biblia" and self.bib:
             return "%s %d:%d" % self.bib
         if v == "bibmulti":
@@ -1590,9 +1605,9 @@ class Controle(QObject):
     def slides(self, i):
         if i < 0:
             return []
-        n = self.A.telas_do_louvor(self.A.da_vez(i), self.anim_ligada)
+        n = self.A.telas_do_louvor(self.A.da_vez(i), self._anim(i))
         txt = self.A.resumo_slides(i)
-        if self.A.tem_telas_cias(self.A.da_vez(i)) and self.anim_ligada:
+        if self.A.tem_telas_cias(self.A.da_vez(i)) and self._anim(i):
             return ["Tela %d de %d · animada" % (k + 1, n) for k in range(n)]
         return txt
 
@@ -1623,10 +1638,13 @@ class Controle(QObject):
             self.filaMudou.emit()
         self.idx, self.slide = i, slide
         self.cias_passo = 0               # o clique de DENTRO da tela 16:9 das CIAS (o efeito "ao clicar" do PowerPoint)
-        t = self.A.tela_louvor(i, slide, self.estilo, self.escala["louvor"], self.anim_ligada)
+        pele = self._pele(i)
+        t = self.A.tela_louvor(i, slide, self.estilo, self.escala["louvor"], self.anim_ligada and not pele)
         self.slide = t["slide"]
+        if pele:
+            self._veste(t, i, pele)
         self.vivo = "louvor"
-        self._no_ar = "%s · tela %d de %d" % (self.A.rotulo(i), self.slide + 1, t["de"])
+        self._no_ar = "%s · tela %d de %d%s" % (self.A.rotulo(i), self.slide + 1, t["de"], " · com cifra" if pele else "")
         self.abrir_no_ar("louvor", self.A.rotulo312(i), self.A.chaves[i])       # o projetarLouvor: a principal (da_vez)
         self._manda(t)
 
@@ -1668,17 +1686,41 @@ class Controle(QObject):
         return [{"t": t + ("m" if menor else ""), "on": cerebro.SEMI[t] == cerebro.SEMI.get(raiz), "d": cerebro.desloc_para(tom, t)}
                 for t in cerebro.ESCALA_TONS]
 
+    def _pele(self, i):
+        """(chave da cifra, tom) que veste o louvor i, ou None (cifra desligada ou louvor sem cifra)."""
+        if self.cifra_pele is None or not 0 <= i < len(self.A.louvores):
+            return None
+        p = self.A.da_vez(i)
+        if self.cifra_pele[0] == p:
+            return (self.cifra_pele[2], self.cifra_pele[1])
+        k = self.A.chaves[p]
+        return (k, 0) if self.cif.tem(k) else None
+
+    def _anim(self, i):
+        return self.anim_ligada and self._pele(i) is None
+
+    def _veste(self, t, i, pele):
+        """A cifra sobre o slide normal (pedido dele 29/11): os acordes de cada linha, o cabeçalho e as instruções."""
+        telas = [cerebro.visiveis(x.get("linhas") or []) for x in self.A.louvores[i]["slides"]]
+        r = self.cif.por_tela(pele[0], telas, pele[1])
+        if r and 0 <= t["slide"] < len(r):
+            t["cifra"] = r[t["slide"]]
+
     @Slot(int, int)
     def projetarCifra(self, i, desloc):
-        pags = self.cif.paginas(self.A.chaves[i], desloc) if self.temCifra(i) else []
-        if not pags:
+        """O "Telão" da folha (29/11, "como se você só trocasse uma skin"): o MESMO slide normal, com a cifra em cima, e
+        assim segue de slide em slide. Apertado de novo no louvor que está no ar (mesmo tom), tira a cifra."""
+        p = self.A.da_vez(i)
+        k = next((c for c in (self.A.chaves[i], self.A.chaves[p]) if self.cif.tem(c)), None)
+        no_ar = self.vivo == "louvor" and self.idx == p
+        if no_ar and self.cifra_pele and self.cifra_pele[:2] == (p, desloc):
+            self.cifra_pele = None
+        elif not k:
             self.aviso.emit("Esta cifra não tem linhas para projetar.")
             return
-        reg = self.cif.ler(self.A.chaves[i]) or {}
-        agora = cerebro.tom_agora(reg.get("tom") or "", desloc)
-        self.cif_tela = {"pags": pags, "p": 0, "titulo": self.A.rotulo(i) + (" — tom " + agora if agora else "")}
-        self.vivo = "cifra"
-        self._cifra_manda()
+        else:
+            self.cifra_pele = (p, desloc, k)
+        self.projetar(p, self.slide if no_ar else 0)
 
     def _cifra_manda(self):
         c = self.cif_tela
@@ -1695,7 +1737,7 @@ class Controle(QObject):
 
     @Property(bool, notify=mudou)
     def cifraNoAr(self):
-        return self.vivo == "cifra"
+        return self.vivo == "louvor" and self._pele(self.idx) is not None
 
     # ---- PRÓXIMA / ANTERIOR (o proximo()/anterior() do app.js). O que está NO AR manda; com a lista, ela manda.
     # A lista tem dois grupos, LOUVORES e VERSÍCULOS, que não conversam: avançar nos versículos nunca cai num louvor.
@@ -1715,7 +1757,7 @@ class Controle(QObject):
     def _louvor_prox(self):
         # a tela 16:9 das CIAS com efeito "ao clicar": o Avançar toca o clique de dentro antes de ir à tela seguinte,
         # como o PowerPoint e a apresentação (slideProximo)
-        c = self.A.cias169(self.idx) if self.anim_ligada else None
+        c = self.A.cias169(self.idx) if self._anim(self.idx) else None
         if c and 0 <= self.slide < len(c) and c[self.slide]["mov"]:
             ult = len(c[self.slide]["mov"].get("passos") or [[]]) - 1
             if getattr(self, "cias_passo", 0) < ult:
@@ -1723,7 +1765,7 @@ class Controle(QObject):
                 t = self.A.tela_louvor(self.idx, self.slide, self.estilo, self.escala["louvor"], self.anim_ligada)
                 t["passo"], t["fade"] = self.cias_passo, 0
                 return self._manda(t)
-        if self.slide < self.A.telas_do_louvor(self.idx, self.anim_ligada) - 1:
+        if self.slide < self.A.telas_do_louvor(self.idx, self._anim(self.idx)) - 1:
             self.projetar(self.idx, self.slide + 1)
         else:                                # acabou o louvor: tela de espera; o PRÓXIMO "Próxima" abre o seguinte
             self.descanso()
@@ -1780,7 +1822,7 @@ class Controle(QObject):
     def _anterior_ja(self):
         if self.aguardando or (self.vivo == "espera" and self.idx >= 0):   # volta ao ÚLTIMO slide do louvor
             self.aguardando = False
-            return self.projetar(self.idx, self.A.telas_do_louvor(self.idx, self.anim_ligada) - 1)
+            return self.projetar(self.idx, self.A.telas_do_louvor(self.idx, self._anim(self.idx)) - 1)
         if self.vivo == "apres":
             return self._slide_ant_ja()
         if self.vivo == "cifra":
@@ -1858,7 +1900,7 @@ class Controle(QObject):
             if k < 0:
                 self.aviso.emit("Este louvor não está mais disponível."); self._mexeu(); return
             self.escolhido.emit(k)
-            self.projetar(k, self.A.telas_do_louvor(k, self.anim_ligada) - 1 if ao_fim else 0)
+            self.projetar(k, self.A.telas_do_louvor(k, self._anim(k)) - 1 if ao_fim else 0)
         elif it["tipo"] == "apres":
             k = next((n for n, a in enumerate(self.listaApres()) if a["nome"] == it["nome"]), -1)
             if k < 0:
@@ -2536,7 +2578,7 @@ class Controle(QObject):
         return self._sug
 
     def preparar_sugestoes(self):
-        """Lê a tabela, o histórico e o índice temático numa linha de fundo ao abrir (~300 ms no PC de casa): o primeiro
+        """Lê a tabela, o histórico e o índice temático numa linha de fundo ao abrir (~300 ms no Alpha): o primeiro
         versículo do culto não espera por eles."""
         def ler():
             try:
@@ -2824,9 +2866,9 @@ class Controle(QObject):
             # tela com o gesto pela letra). A conta das telas muda com o jeito de projetar: as telas 16:9 das CIAS têm a
             # tabela "louvor169:"; as estrofes em letra, a "louvor:"; a tela 4:3 animada não tem (fica o espelho).
             ch = cerebro.chave(self.A.louvores[self.idx])
-            if self.anim_ligada and self.A.cias169(self.idx):
+            if self._anim(self.idx) and self.A.cias169(self.idx):
                 t = G.get("louvor169:" + ch) or {}
-            elif self.anim_ligada and self.A.tem_telas_cias(self.A.da_vez(self.idx)):
+            elif self._anim(self.idx) and self.A.tem_telas_cias(self.A.da_vez(self.idx)):
                 t = {}
             else:
                 t = G.get("louvor:" + ch) or {}
@@ -3699,7 +3741,7 @@ def main():
         QTimer.singleShot(600, _ouviu)
     if ctl.seguindo:
         # a tela secundária não tem operador: o painel fica minimizado. No Windows a janela do telão nasce "filha" do
-        # painel e minimizar o pai ESCONDE a filha (medido 13/11 no PC de casa: a tela ficava atrás de tudo): solta antes
+        # painel e minimizar o pai ESCONDE a filha (medido 13/11 no Alpha: a tela ficava atrás de tudo): solta antes
         if telao is not None: telao.setTransientParent(None)
         painel.showMinimized()
     ctl.posicionar()

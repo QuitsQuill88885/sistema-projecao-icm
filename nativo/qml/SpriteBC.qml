@@ -1,4 +1,4 @@
-// A FOLHA EM BC7 (10/11/2026): os recortes que mexem desenhados pela textura NOSSA (textura_bc.py, item
+// A FOLHA EM BC7 (10/11/2026, consulta 549): os recortes que mexem desenhados pela textura NOSSA (textura_bc.py, item
 // TexBC), porque o leitor de .ktx do Qt não desenha BC7. A placa recebe a folha comprimida UMA vez (o processador não
 // decodifica nada) e cada região só escolhe a célula do quadro. Só é carregado pelo SpriteAnim quando o Sistema oferece
 // a folha (NATIVO_BC7=1 e o arquivo existe): fica num arquivo à parte para o "import Casa" não quebrar onde não há TexBC.

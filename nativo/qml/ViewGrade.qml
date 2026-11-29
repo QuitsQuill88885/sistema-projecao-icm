@@ -57,7 +57,7 @@ Item {
                     px: vg.sDica["font-size"]; color: vg.sDica.color; linha: vg.sDica["line-height"]
                     readonly property string b1: "<b><font color=\"" + T.estilo([".dica b"], false).color + "\">"
                     text: vg.tipo === "fundos"
-                        ? "Clique na imagem para projetar. Ao passar o mouse, defina a " + b1 + "tela de espera</font></b> — exibida automaticamente entre os louvores — ou remova o fundo."
+                        ? "Um clique na imagem: ela vira a " + b1 + "tela de espera</font></b> e já aparece no telão (moldura dourada). Ela volta sozinha entre os louvores. Ao passar o mouse, remova o fundo que não usa."
                         : "Clique numa apresentação: ela abre " + b1 + "já no telão</font></b>, no slide 1, como um louvor. Ao passar o mouse, remova a que não usa mais. Para trazer uma nova, clique em " + b1 + "+</font></b> (PowerPoint, PDF ou imagem)."
                 }
                 Item { width: 1; height: T.estilo([".card h2+.dica"], false)["margin-bottom"] || 18 }

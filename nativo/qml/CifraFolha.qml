@@ -81,7 +81,8 @@ Rectangle {
                         Row {
                             x: 8; anchors.verticalCenter: parent.verticalCenter; spacing: 4
                             Ico { nome: "play"; tam: 15; anchors.verticalCenter: parent.verticalCenter; cor: T.estilo([".cifra-cab .ico"], false).color }
-                            Letra { id: rotTelao; anchors.verticalCenter: parent.verticalCenter; px: bTelao.tamLetra; weight: 600; color: bTelao.corLetra; text: "Telão" }
+                            // 29/11: o "Telão" veste o slide normal com a cifra; ligado, o mesmo botão tira
+                            Letra { id: rotTelao; anchors.verticalCenter: parent.verticalCenter; px: bTelao.tamLetra; weight: 600; color: bTelao.corLetra; text: controle && controle.cifraNoAr ? "Tirar" : "Telão" }
                         }
                         onClicado: controle.projetarCifra(cf.pn.cifraIdx, cf.pn.cifraDesloc)
                     }
@@ -159,6 +160,8 @@ Rectangle {
                 Shape {
                     x: folhaTxt.x; y: folhaTxt.y; width: folhaTxt.width; height: folhaTxt.height
                     ShapePath { strokeColor: "#80f5d76e"; strokeWidth: 1; fillColor: "transparent"; PathMultiline { paths: cf.pn ? cf.pn.folhaMarcas : [] } }
+                    // 29/11: a barra da repetição, na cor da letra, como no livro
+                    ShapePath { strokeColor: "#e7edf7"; strokeWidth: 1.6; fillColor: "transparent"; PathMultiline { paths: cf.pn ? cf.pn.folhaChaves : [] } }
                 }
             }
         }

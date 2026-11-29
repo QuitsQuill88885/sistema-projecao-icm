@@ -15,7 +15,7 @@ Item {
     readonly property real esc: dados ? Math.min(width / dados.w, height / dados.h) : 1     // PreserveAspectFit
     readonly property real ox: dados ? (width - dados.w * esc) / 2 : 0
     readonly property real oy: dados ? (height - dados.h * esc) / 2 : 0
-    // 10/11 (): a folha em BC7 pela textura nossa (SpriteBC.qml), onde o Sistema a oferece (dados.folhaBC)
+    // 10/11 (consulta 549): a folha em BC7 pela textura nossa (SpriteBC.qml), onde o Sistema a oferece (dados.folhaBC)
     readonly property bool bc: temTexBC && !!dados && !!dados.folhaBC
     readonly property bool pronta: !!dados && (semFundo || fundoS.status === Image.Ready)
                                    && (bc ? (!!bcL.item && bcL.item.pronta) : folhaS.status === Image.Ready)

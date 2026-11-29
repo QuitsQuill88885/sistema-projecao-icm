@@ -84,8 +84,10 @@ Item {
         MouseArea {
             id: ma; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             Timer { id: umClique; interval: c.apres ? 230 : 220; onTriggered: c.vista.clique(c.f.i) }
-            onClicked: c.add ? c.vista.adicionar() : umClique.restart()
-            onDoubleClicked: { if (c.add) return; umClique.stop(); c.vista.duplo(c.f.i) }
+            // 23/11: nos FUNDOS o clique vale na hora (não espera o duplo clique: a espera de 220 ms + o duplo do Windows
+            // faziam ele "clicar uma cacetada de vezes"); nas apresentações segue o temporizador
+            onClicked: c.add ? c.vista.adicionar() : (c.apres ? umClique.restart() : c.vista.clique(c.f.i))
+            onDoubleClicked: { if (c.add || !c.apres) return; umClique.stop(); c.vista.duplo(c.f.i) }
         }
         // as ações no canto (.fundo-acoes, top 7 right 7): aparecem com o mouse em cima
         Row {

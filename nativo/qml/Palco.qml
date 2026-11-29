@@ -5,6 +5,7 @@
 import QtQuick
 import QtQuick.Effects
 import QtMultimedia
+import "Instr.js" as Instr
 
 Item {
     id: raiz
@@ -15,6 +16,11 @@ Item {
     // o MultiEffect sumia com a letra, 03/11) fica a sombra dura do próprio Text: telão sem letra nunca.
     readonly property bool temPlaca: GraphicsInfo.api !== GraphicsInfo.Software && GraphicsInfo.api !== GraphicsInfo.Unknown
     readonly property bool sombraPlaca: sombra && temPlaca
+    // a cor da franja quente (a mesma conta do Letra.qml corQuente, quente 0.4): o vermelho sobe, verde e azul descem
+    // o AMARELO das referências da Bíblia (ele 24/11: "uma cor um pouquinho mais viva, para respeitar o amarelo"): o mesmo
+    // amarelo do "TEXTO BÍBLICO" da faixa (medido no fundo: 244,221,39); antes era o dourado pastel #f5d76e
+    readonly property color ouroBib: "#f4dd27"
+    function quente(c) { var k = Qt.color(c); return Qt.rgba(Math.min(1, k.r * 1.4), k.g * 0.6, k.b * 0.6, 1) }
     property bool previa: false
     // a camada no ar: a saída de vídeo (telão) e a do espelho (prévia/retorno), que o Python liga uma à outra
     readonly property var sinkVideoAtivo: ativa === 0 ? camA.sinkVideo : camB.sinkVideo
@@ -150,7 +156,7 @@ Item {
     // Os vídeos novos (apresentacoes_leves.py) começam e terminam no quadro que a animação já segura parado e trazem escrito
     // quanto dura essa CAUDA (controle.caudaVideo). Ao chegar na cauda: pausa (a imagem que está na tela é a mesma do
     // 1º quadro), manda recomeçar e só TOCA quando o tempo da cauda passou. O recomeço da placa fica atrás de uma imagem que
-    // já estava parada; depois os quadros saem certos, de 33 em 33 ms. No PC de casa o ritmo é exato. Vídeo sem cauda (os
+    // já estava parada; depois os quadros saem certos, de 33 em 33 ms. No Alpha o ritmo é exato. Vídeo sem cauda (os
     // antigos, os filmados) segue na volta "à mão". NATIVO_LACO=segura:ms força a espera em qualquer vídeo (só medida);
     // NATIVO_LACO=seco desliga a cauda (a volta de antes, para comparar).
     readonly property int seguraMs: typeof lacoJeito !== "undefined" && String(lacoJeito).split(":").length > 1 ? parseInt(String(lacoJeito).split(":")[1]) : 230
@@ -210,7 +216,7 @@ Item {
             var falta = Math.max(1, p.duration - p.position)
             ev("cauda segura " + falta)
             // pausa JÁ; o recomeço é pedido na volta seguinte da fila (callLater): um quadro de antes da pausa que ainda
-            // estivesse a caminho chega primeiro e não é confundido com o 1º quadro do recomeço (medido: no PC de casa o do
+            // estivesse a caminho chega primeiro e não é confundido com o 1º quadro do recomeço (medido: no Alpha o do
             // recomeço chega em 1 a 9 ms; no Vaio, pela placa, em 303 a 376 ms)
             p.pause()
             var item = { p: p, u: String(p.source), pedido: 0, quando: Date.now() + falta, pronto: false }
@@ -304,7 +310,7 @@ Item {
             tocadores()
             for (var k = 0; k < children.length; k++) {
                 var c = children[k]
-                if (c !== fundoImg && c !== fonte && c !== video) (function (x) { x.opacity = Qt.binding(function () { return cam.conteudo }) })(c)
+                if (c !== fundoImg && c !== faixaE && c !== faixaD && c !== pretoTela && c !== fonte && c !== video) (function (x) { x.opacity = Qt.binding(function () { return cam.conteudo }) })(c)
             }
             // o vídeo: o conteúdo E, no jpg-primeiro, escondido até o 1º quadro NOVO (nunca o último quadro de outro slide)
             video.opacity = Qt.binding(function () { return cam.conteudo * (cam.jpgPrimeiro && !cam.quadroVideo ? 0 : 1) })
@@ -376,7 +382,7 @@ Item {
                 // o FILME do clique (09/11): o laço fica aberto, parado (a troca no fim da entrada não abre arquivo).
                 // 10/11 (a travada de ~240 ms nos cliques com vídeo, Vaio): abrir, parar e trocar tocadores custa 17-55 ms
                 // CADA na linha da interface, e o clique fazia 4-5 na mesma volta. O laço abre DEPOIS do 1º quadro da
-                // entrada (abreLaco), e a câmera velha desmonta um tocador por vez (desmonta). PC de casa: 83-151 ms -> 35-49.
+                // entrada (abreLaco), e a câmera velha desmonta um tocador por vez (desmonta). Alpha: 83-151 ms -> 35-49.
                 lacoPendente = (modo === "apres" && x.filme && x.laco) ? "file:///" + String(x.laco).replace(/\\/g, "/") : ""
                 // a entrada do 1º clique espera a tela terminar de entrar, como o PowerPoint (e como o montarApres)
                 // 11/11: com o vídeo parado na troca (paraNaTroca), TODO vídeo que entra por troca de slide espera o fim do
@@ -471,6 +477,13 @@ Item {
         onFaseChanged: raiz.ev(objectName + " fase " + fase)
 
         // fundo do louvor / tela de espera: a imagem inteira, esticada no 16:9 (center/100% 100%)
+        // 28/11 (lista dele 22/11: a troca seca no 4:3): o slide 4:3 deixa as laterais transparentes; sem preto DELE ali,
+        // a tela anterior fica aparecendo dos lados até o fim e apaga de uma vez. Só nas sobras: no meio nada muda.
+        Rectangle { id: faixaE; color: "black"; height: cam.height; width: Math.max(0, (cam.width - cam.height * 4 / 3) / 2)
+                    visible: cam.modo === "slide" && width > 0 }
+        Rectangle { id: faixaD; color: "black"; height: cam.height; width: faixaE.width; x: cam.width - width; visible: faixaE.visible }
+        // a tela preta não desenhava nada: o fundo de antes ficava parado e sumia de uma vez no fim
+        Rectangle { id: pretoTela; anchors.fill: parent; color: "black"; visible: cam.modo === "preto" }
         Image {
             id: fundoImg
             anchors.fill: parent
@@ -1046,7 +1059,10 @@ Item {
                             }
                             Text {
                                 height: caixaCif.px * 1.32
-                                text: parent.par[1]; color: "white"; textFormat: Text.PlainText
+                                // 29/11: instrução em itálico negrito e acordes da linha na cor de acorde, como no livro
+                                readonly property var mk: Instr.marcar(parent.par[1] || "", parent.par[2], "#ffd75e")
+                                text: mk !== null ? mk : parent.par[1]; color: "white"
+                                textFormat: mk !== null ? Text.StyledText : Text.PlainText
                                 font.family: typeof fonteMono !== "undefined" ? fonteMono : "Consolas"; font.bold: true
                                 font.pixelSize: caixaCif.px; verticalAlignment: Text.AlignVCenter
                                 style: raiz.sombra ? Text.Raised : Text.Normal; styleColor: "#aa000000"
@@ -1066,9 +1082,18 @@ Item {
         Item {
             anchors.fill: parent
             visible: cam.modo === "biblia"
+            // a FRANJA QUENTE (correção de 07/11 no painel, ele 24/11: "o amarelo mais vívido, a névoa de pixels coloridos ao
+            // redor"): cópia mais quente da letra dourada POR BAIXO, um tico à direita, 25% (Tema.js FONTE.quente/opacQuente)
             Text {
+                id: refQuente
+                x: Math.max(0.7, cam.lh * 0.0012); y: refOuro.y; height: refOuro.height; width: refOuro.width
+                text: refOuro.text; color: raiz.quente(raiz.ouroBib); opacity: 0.25; font: refOuro.font
+                horizontalAlignment: refOuro.horizontalAlignment; verticalAlignment: refOuro.verticalAlignment
+            }
+            Text {
+                id: refOuro
                 y: cam.lh * (cam.mapa ? 0.165 : 0.022); height: cam.lh * (cam.mapa ? 0.10 : 0.145); width: cam.lw
-                text: cam.t.ref || ""; color: "#f5d76e"; font.family: "Bebas Neue"; font.pixelSize: cam.lh * 0.069
+                text: cam.t.ref || ""; color: raiz.ouroBib; font.family: "Bebas Neue"; font.pixelSize: cam.lh * 0.069
                 font.letterSpacing: 0.3; font.capitalization: Font.AllUppercase
                 horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                 style: Text.Raised; styleColor: "#99000000"
@@ -1078,6 +1103,17 @@ Item {
                 x: cam.lw * 0.055; width: cam.lw * 0.89
                 y: cam.lh * (cam.mapa ? 0.275 : 0.22); height: cam.lh * (cam.mapa ? 0.70 : 0.74)
                 property real px: 20
+                // 23/11 (item 6 da lista dele: "a Bíblia de longe está grossa, pesada, puxada"; comparar com o Glorifica):
+                // peso, esticão e tamanho do versículo vêm de bibAjuste SÓ quando a ferramenta de fotos o define
+                readonly property var aj: (typeof bibAjuste !== "undefined" && bibAjuste) ? bibAjuste : ({})
+                // ESCOLHA DELE 24/11 00h35: JUSTIFICADA ("justificado ficou outra história"), meio-negrito 600, sem o esticão (a fonte nova já tem corpo)
+                readonly property int peso: aj.peso !== undefined ? aj.peso : 600
+                readonly property real estica: aj.estica !== undefined ? aj.estica : 1.0
+                // A LETRA (escolha dele 24/11 00h47, nº 7 do estudo, Salmos 51:19 SIM): "Leitura ICM" = Source Sans 3 itálica 600
+                // (fontes/ui/LeituraICM-600-Italica.ttf, ferramentas/fonte_leitura.py); "a Outfit é linda, mas cansativa"
+                readonly property string familia: aj.familia || "Leitura ICM"
+                // 24/11 00h32 ele: "o erro maior é a letra CENTRALIZADA, e não justificada"; padrão JUSTIFICADA (a última linha fica à esquerda)
+                readonly property int alinha: aj.alinha === "centro" ? Text.AlignHCenter : (aj.alinha === "esq" ? Text.AlignLeft : Text.AlignJustify)
                 // ESCOLHA DELE (03/11 11h32, vendo lado a lado com a 3.0.12): o versículo em ITÁLICO e com mais respiro
                 // entre as linhas, "muito mais clara", e "um pouquinho mais de sombrinha no fundo da letra".
                 // A sombra é uma cópia preta da letra, um tico abaixo (desenha em qualquer placa, custo de um texto a mais).
@@ -1085,21 +1121,26 @@ Item {
                     id: bibSombra
                     x: bibTxt.x + Math.max(1, cam.lh * 0.0015); y: bibTxt.y + Math.max(2, cam.lh * 0.0042)
                     width: bibTxt.width
-                    transform: Scale { yScale: 1.06; origin.y: bibTxt.implicitHeight / 2 }
+                    transform: Scale { yScale: caixaBib.estica; origin.y: bibTxt.implicitHeight / 2 }
                     text: bibTxt.text; color: "black"; opacity: 0.62
                     font: bibTxt.font; wrapMode: bibTxt.wrapMode; horizontalAlignment: bibTxt.horizontalAlignment
                     lineHeightMode: bibTxt.lineHeightMode; lineHeight: bibTxt.lineHeight
                 }
+                TextMetrics { id: tmBib; font: bibTxt.font; text: bibTxt.text }   // cabe numa linha? (lineCount aqui dava laço)
                 Text {
                     id: bibTxt
                     width: caixaBib.width
-                    y: (caixaBib.height - implicitHeight * 1.06) / 2 + implicitHeight * 0.03
-                    transform: Scale { yScale: 1.06; origin.y: bibTxt.implicitHeight / 2 }
+                    y: (caixaBib.height - implicitHeight * caixaBib.estica) / 2 + implicitHeight * (caixaBib.estica - 1) / 2
+                    transform: Scale { yScale: caixaBib.estica; origin.y: bibTxt.implicitHeight / 2 }
                     text: (cam.t.linhas || []).join("\n")
-                    color: "white"; font.family: "Outfit"; font.weight: Font.Bold; font.italic: true
-                    font.pixelSize: caixaBib.px; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
+                    color: "white"; font.family: caixaBib.familia; font.weight: caixaBib.peso; font.italic: true
+                    font.pixelSize: caixaBib.px; wrapMode: Text.WordWrap
+                    // justificada; versículo de UMA linha ("Jesus chorou.") no meio, senão o justificado o encosta à esquerda
+                    horizontalAlignment: (tmBib.advanceWidth <= width && caixaBib.alinha === Text.AlignJustify) ? Text.AlignHCenter : caixaBib.alinha
                     font.letterSpacing: caixaBib.px * 0.005; font.wordSpacing: caixaBib.px * 0.018
-                    lineHeight: 1.3
+                    // ESCOLHA DELE 24/11 01h00 (nº 3 da folha): 1.1 ("muito espaçadas entre linhas" com 1.3: o Qt multiplica a
+                    // altura NATURAL da fonte, e a Source Sans já tem respiro próprio); de quebra o versículo longo cresce
+                    lineHeight: caixaBib.aj.entrelinha || 1.1
                 }
             }
         }
@@ -1121,18 +1162,19 @@ Item {
             readonly property real bh: cam.lh * (cam.mapa ? 0.69 : 0.785)
             // no rich text do Qt, line-height em % é da altura NATURAL da linha da fonte (~1,26 em na Outfit), não do
             // tamanho da letra como no navegador: converte o em da 3.0.12 pela medida da própria fonte
-            FontMetrics { id: fmMulti; font.family: "Outfit"; font.weight: Font.Bold; font.italic: true; font.pixelSize: 100 }
+            FontMetrics { id: fmMulti; font.family: caixaBib.familia; font.weight: caixaBib.peso; font.italic: true; font.pixelSize: 100 }
             function pct(em) { return Math.round(em * 100 / fmMulti.height * 100) }
             function esc(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
             function html(px, sombra) {
                 if (cam.modo !== "bibmulti") return ""
                 var lh = Math.max(1.04, 1.18 / Math.pow(es, 0.6)), gap = Math.max(0.2, 0.5 / Math.pow(es, 1.5)) * px
-                var ouro = sombra ? "#000000" : "#f5d76e", br = sombra ? "#000000" : "#ffffff"
+                var ouro = sombra === "quente" ? raiz.quente(raiz.ouroBib).toString().substr(0, 7) : (sombra ? "#000000" : raiz.ouroBib.toString().substr(0, 7))
+                var br = sombra === "quente" ? "transparent" : (sombra ? "#000000" : "#ffffff")
                 var it = cam.t.itens || [], h = ""
                 for (var i = 0; i < it.length; i++) {
                     h += '<p style="margin-top:' + (i === 0 ? 0 : Math.round(gap)) + 'px; margin-bottom:0px; line-height:' + pct(1.1) + '%">'
-                       + '<span style="color:' + ouro + '; font-weight:900; font-style:normal">' + esc(it[i].ref) + '</span></p>'
-                       + '<p style="margin-top:' + Math.round(px * 0.05) + 'px; margin-bottom:0px; line-height:' + pct(lh) + '%">'
+                       + '<span style="color:' + ouro + '; font-family:Outfit; font-weight:900; font-style:normal">' + esc(it[i].ref) + '</span></p>'
+                       + '<p align="justify" style="margin-top:' + Math.round(px * 0.05) + 'px; margin-bottom:0px; line-height:' + pct(lh) + '%">'
                        + '<span style="color:' + br + '; font-style:italic">' + esc(it[i].texto) + '</span></p>'
                 }
                 return h
@@ -1141,8 +1183,14 @@ Item {
                 id: multiSombra
                 x: multiTxt.x + Math.max(1, cam.lh * 0.0015); y: multiTxt.y + Math.max(2, cam.lh * 0.0042)
                 width: multiTxt.width
-                transform: Scale { yScale: 1.06; origin.y: multiTxt.implicitHeight / 2 }
+                transform: Scale { yScale: caixaBib.estica; origin.y: multiTxt.implicitHeight / 2 }
                 textFormat: Text.RichText; text: caixaMulti.html(caixaMulti.px, true); opacity: 0.62
+                font: multiTxt.font; wrapMode: Text.WordWrap
+            }
+            Text {      // a franja quente das referências douradas (Ester - 8:9, Josué - 8:33...), por baixo, um tico à direita
+                x: multiTxt.x + Math.max(0.7, caixaMulti.px * 0.03); y: multiTxt.y; width: multiTxt.width
+                transform: Scale { yScale: caixaBib.estica; origin.y: multiTxt.implicitHeight / 2 }
+                textFormat: Text.RichText; text: caixaMulti.html(caixaMulti.px, "quente"); opacity: 0.25
                 font: multiTxt.font; wrapMode: Text.WordWrap
             }
             Text {
@@ -1151,10 +1199,10 @@ Item {
                 width: caixaMulti.bw
                 // o bloco tem a largura da linha mais comprida e fica no meio (flex centrado da 3.0.12); dentro, à esquerda
                 x: caixaMulti.bx + Math.max(0, (caixaMulti.bw - contentWidth) / 2)
-                y: caixaMulti.by + (caixaMulti.bh - implicitHeight * 1.06) / 2 + implicitHeight * 0.03
-                transform: Scale { yScale: 1.06; origin.y: multiTxt.implicitHeight / 2 }
+                y: caixaMulti.by + (caixaMulti.bh - implicitHeight * caixaBib.estica) / 2 + implicitHeight * (caixaBib.estica - 1) / 2
+                transform: Scale { yScale: caixaBib.estica; origin.y: multiTxt.implicitHeight / 2 }
                 textFormat: Text.RichText; text: caixaMulti.html(caixaMulti.px, false)
-                color: "white"; font.family: "Outfit"; font.weight: Font.Bold
+                color: "white"; font.family: caixaBib.familia; font.weight: caixaBib.peso
                 font.pixelSize: caixaMulti.px; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignLeft
                 font.letterSpacing: caixaMulti.px * 0.005; font.wordSpacing: caixaMulti.px * 0.018
             }
@@ -1206,13 +1254,34 @@ Item {
                     transform: Scale { yScale: 1.06; origin.y: bloco.height / 2 }
                     property real px: 20
                     property real lh: 1.815
+                    // 29/11: a cifra sobre o slide normal (pedido dele): mesma letra, os acordes amarelos no vão de cima
+                    readonly property var cifra: cam.modo === "louvor" && cam.t.cifra ? cam.t.cifra : null
+                    readonly property string corCifra: "#FFFF03"
+                    Repeater {                       // o cabeçalho na 1ª tela: "Tom · Ritmo", "Introdução"
+                        id: repCab
+                        model: 3
+                        Text {
+                            readonly property var par: bloco.cifra && bloco.cifra.cab && index < bloco.cifra.cab.length ? bloco.cifra.cab[index] : null
+                            readonly property var mk: par ? Instr.marcar(par[0], par[1], bloco.corCifra) : null
+                            visible: par !== null
+                            text: par ? (mk !== null ? mk : par[0]) : ""
+                            textFormat: mk !== null ? Text.StyledText : Text.PlainText
+                            color: "white"; font.family: "Outfit"; font.weight: Font.Medium; font.pixelSize: bloco.px * 0.56
+                            style: raiz.sombraPlaca ? Text.Normal : Text.Raised; styleColor: "#99000000"
+                        }
+                    }
+                    Item {                           // o respiro para o acorde da 1ª linha
+                        id: respiro
+                        width: 1; height: visible ? bloco.px * 0.46 : 0
+                        visible: bloco.cifra !== null && !rotulo.visible
+                    }
                     Text {
                         id: rotulo
                         visible: text !== ""
                         text: cam.textoRotulo()
                         color: "#ffff00"; font.family: "Outfit"; font.weight: Font.Bold; font.italic: true
                         font.pixelSize: bloco.px * 0.72; font.letterSpacing: 1
-                        bottomPadding: bloco.px * 0.12
+                        bottomPadding: bloco.px * (bloco.cifra ? 0.58 : 0.12)
                     }
                     // ITENS FIXOS (05/11/2026): Repeater com "model: lista" recria os Text a cada tela, e no Qt 6.12 cada
                     // Text recriado deixa memória para trás (medido: +5 MB a cada 40 telas, sem parar). Com 16 itens
@@ -1229,10 +1298,42 @@ Item {
                             color: "white"; font.family: "Outfit"; font.weight: Font.Bold
                             font.pixelSize: bloco.px; font.letterSpacing: bloco.px * 0.005; font.wordSpacing: bloco.px * 0.018
                             font.capitalization: Font.AllUppercase
-                            wrapMode: Text.WordWrap
+                            wrapMode: bloco.cifra ? Text.NoWrap : Text.WordWrap      // com cifra a linha não quebra
                             style: raiz.sombraPlaca ? Text.Normal : Text.Raised; styleColor: "#99000000"
                             lineHeightMode: Text.FixedHeight; lineHeight: bloco.px * bloco.lh
                             verticalAlignment: Text.AlignVCenter
+                            id: linhaLetra
+                            // os acordes desta linha: onde a letra deles está desenhada (medido na mesma fonte), sem
+                            // um encostar no outro; o fim deles conta para o tamanho caber (cabe())
+                            readonly property var acs: bloco.cifra && linha !== null && bloco.cifra.acordes && index < bloco.cifra.acordes.length ? bloco.cifra.acordes[index] : []
+                            readonly property var postos: cam.porAcordes(linha, acs, fmLetra, fmAcorde, bloco.px)
+                            readonly property real fimAcordes: postos.length ? postos[postos.length - 1].x + postos[postos.length - 1].w : 0
+                            FontMetrics { id: fmLetra; font: linhaLetra.font }
+                            FontMetrics { id: fmAcorde; font.family: "Outfit"; font.weight: Font.Bold; font.pixelSize: bloco.px * 0.62 }
+                            Repeater {                    // itens fixos (ver acima): 10 acordes por linha bastam (máx. 8)
+                                model: 10
+                                Text {
+                                    readonly property var p: index < linhaLetra.postos.length ? linhaLetra.postos[index] : null
+                                    visible: p !== null
+                                    x: p ? p.x : 0; y: -bloco.px * 0.50
+                                    text: p ? p.t : ""
+                                    color: bloco.corCifra; font: fmAcorde.font
+                                    style: raiz.sombraPlaca ? Text.Normal : Text.Raised; styleColor: "#99000000"
+                                }
+                            }
+                        }
+                    }
+                    Repeater {                       // o que vem escrito depois: "(G7 para repetir)", "Instrumentos: ..."
+                        id: repApos
+                        model: 3
+                        Text {
+                            readonly property var par: bloco.cifra && bloco.cifra.apos && index < bloco.cifra.apos.length ? bloco.cifra.apos[index] : null
+                            readonly property var mk: par ? Instr.marcar(par[0], par[1], bloco.corCifra) : null
+                            visible: par !== null
+                            text: par ? (mk !== null ? mk : par[0]) : ""
+                            textFormat: mk !== null ? Text.StyledText : Text.PlainText
+                            color: "white"; font.family: "Outfit"; font.weight: Font.Medium; font.pixelSize: bloco.px * 0.6
+                            style: raiz.sombraPlaca ? Text.Normal : Text.Raised; styleColor: "#99000000"
                         }
                     }
                 }
@@ -1265,9 +1366,26 @@ Item {
             return out
         }
         function avanco(e) { e = e || 1; return e <= 1 ? 1.815 : Math.max(1.5, 1.815 / Math.pow(e, 0.55)) }
+        function porAcordes(linha, acs, fm, fmA, px) {     // 29/11: [{x, t, w}] dos acordes de uma linha do louvor
+            var out = []
+            if (!linha || !acs || !acs.length) return out
+            var plano = String(linha).split("\x01").join("").toUpperCase(), fim = -1e9
+            for (var i = 0; i < acs.length; i++) {
+                var col = acs[i][0], nome = String(acs[i][1])
+                var x = col < plano.length ? fm.advanceWidth(plano.slice(0, col)) : fm.advanceWidth(plano) + px * 0.25
+                x = Math.max(x, fim + px * 0.24)
+                var w = fmA.advanceWidth(nome)
+                out.push({ "x": x, "t": nome, "w": w })
+                fim = x + w
+            }
+            return out
+        }
         // a Column só se reorganiza depois; o Text se mede na hora. Então a altura é a SOMA dos textos.
         function alturaBloco() {
             var h = rotulo.visible ? rotulo.implicitHeight : 0
+            if (respiro.visible) h += respiro.height
+            for (var c = 0; c < repCab.count; c++) { var a1 = repCab.itemAt(c); if (a1 && a1.visible) h += a1.implicitHeight }
+            for (var d = 0; d < repApos.count; d++) { var a2 = repApos.itemAt(d); if (a2 && a2.visible) h += a2.implicitHeight }
             for (var i = 0; i < rep.count; i++) { var it = rep.itemAt(i); if (it && it.visible) h += it.implicitHeight }
             return h
         }
@@ -1278,7 +1396,13 @@ Item {
         }
         function cabe() {
             if (alturaBloco() * 1.06 - caixaLou.height > 1) return false
-            for (var i = 0; i < rep.count; i++) { var it = rep.itemAt(i); if (it && it.visible && it.contentWidth - bloco.width > 1) return false }
+            for (var i = 0; i < rep.count; i++) {
+                var it = rep.itemAt(i)
+                if (!it || !it.visible) continue
+                if (it.contentWidth - bloco.width > 1) return false
+                if (bloco.cifra && it.fimAcordes - bloco.width * 1.1 > 1) return false      // o acorde no fim da linha
+            }
+            for (var c = 0; c < repCab.count; c++) { var a1 = repCab.itemAt(c); if (bloco.cifra && a1 && a1.visible && a1.implicitWidth - bloco.width * 1.1 > 1) return false }
             return true
         }
         function ajustar() {
@@ -1302,26 +1426,26 @@ Item {
                 return
             }
             if (modo === "biblia") {             // o MAIOR tamanho até o pedido que cabe na caixa (bissecção)
-                var bb = Math.max(6, (t.tam || 5.55) / 100 * lh * (t.escala || 1))
+                var bb = Math.max(6, (caixaBib.aj.tam || t.tam || 5.79) / 100 * lh * (t.escala || 1))
                 caixaBib.px = bb
-                if (bibTxt.implicitHeight * 1.06 > caixaBib.height) {
+                if (bibTxt.implicitHeight * caixaBib.estica > caixaBib.height) {
                     var blo = 6, bhi = bb
                     for (var bk = 0; bk < 16 && bhi - blo > 0.5; bk++) {
                         var bm = (blo + bhi) / 2; caixaBib.px = bm
-                        if (bibTxt.implicitHeight * 1.06 <= caixaBib.height) blo = bm; else bhi = bm
+                        if (bibTxt.implicitHeight * caixaBib.estica <= caixaBib.height) blo = bm; else bhi = bm
                     }
                     caixaBib.px = blo
                 }
                 return
             }
             if (modo === "bibmulti") {           // o maior tamanho até o pedido que cabe (fit do #bib-multi); nunca corta
-                var mb = Math.max(6, (t.tam || 5.55) / 100 * lh * (t.escala || 1))
+                var mb = Math.max(6, (t.tam || 5.79) / 100 * lh * (t.escala || 1))
                 caixaMulti.px = mb
-                if (multiTxt.implicitHeight * 1.06 > caixaMulti.bh) {
+                if (multiTxt.implicitHeight * caixaBib.estica > caixaMulti.bh) {
                     var mlo = 6, mhi = mb
                     for (var mk = 0; mk < 16 && mhi - mlo > 0.5; mk++) {
                         var mm = (mlo + mhi) / 2; caixaMulti.px = mm
-                        if (multiTxt.implicitHeight * 1.06 <= caixaMulti.bh) mlo = mm; else mhi = mm
+                        if (multiTxt.implicitHeight * caixaBib.estica <= caixaMulti.bh) mlo = mm; else mhi = mm
                     }
                     caixaMulti.px = mlo
                 }

@@ -5,7 +5,7 @@ Lê os MESMOS arquivos de dados da 3.0.12 (dados/louvores.js, repeticoes.js, rep
 animações das CIAS) e monta cada tela do telão igual ao app.js monta (stLouvor, numerosLouvor, daVez, daAnimacao).
 O painel, o telão e o celular só leem daqui e mandam ordens para cá.
 """
-import functools, json, os, re, time, unicodedata
+import difflib, functools, json, os, re, time, unicodedata
 
 # os dados: DENTRO do pacote quando é o .exe (tudo dentro, nada instalado); na máquina de trabalho, a pasta do App
 import sys as _sys
@@ -19,7 +19,7 @@ else:
 ANIM = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "Sistema Projecao", "animacoes")
 # os vídeos das CIAS ficam com as animações, na pasta do usuário (conteúdo, não programa); na máquina de trabalho, aqui
 CACHE_CIAS = os.environ.get("NATIVO_CIAS") or os.path.join(ANIM, "video") if getattr(_sys, "frozen", False) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache_cias")
-# 08/11/2026 (auditoria): no programa instalado a pasta acima NÃO existia (0 vídeos no PC de casa: as CIAS caíam na imagem
+# 08/11/2026 (auditoria): no programa instalado a pasta acima NÃO existia (0 vídeos no Alpha: as CIAS caíam na imagem
 # parada). Os vídeos vão DENTRO do pacote (_internal/video); a pasta do usuário fica só de reserva.
 if getattr(_sys, "frozen", False) and not os.environ.get("NATIVO_CIAS") and os.path.isdir(os.path.join(_sys._MEIPASS, "video")):
     CACHE_CIAS = os.path.join(_sys._MEIPASS, "video")
@@ -43,7 +43,7 @@ INDICE_ANIM = [os.path.join(ANIM, "indice.json")] + ([os.path.join(_DENTRO, "ani
 TEM_SLIDE = os.path.exists
 
 TAM_LOUVOR = 5.75          # % da altura do telão (calibrado na transmissão oficial, projecao.html #lou-txt)
-TAM_BIBLIA = 5.55
+TAM_BIBLIA = 5.79         # 24/11 00h47: Leitura ICM (Source Sans) com a MESMA altura de minúscula da Outfit esticada 5.55
 ESMAECER = 700             # ms, o fade do PowerPoint oficial (app.js ESMAECER)
 ORDEM_NUM = {"Coletânea Antiga": 1, "Avulsos 2018": 2}
 # os nomes das coletâneas como o painel da 3.0.12 escreve (app.js NOME_COL / ORDEM_COL / rotuloLouvor)
@@ -249,7 +249,7 @@ class Acervo:
 
     def _indices(self):
         self._pont = None                           # os textos da busca por palavras: montados numa linha de fundo
-        if not self._adiar:                         # (~180 ms no PC de casa, ~1,3-2,5 s no Vaio: a 1ª busca não espera)
+        if not self._adiar:                         # (~180 ms no Alpha, ~1,3-2,5 s no Vaio: a 1ª busca não espera)
             self.preparar_busca()
         self.chaves = [chave(s) for s in self.louvores]
         por_chave = {k: i for i, k in enumerate(self.chaves)}
@@ -522,6 +522,24 @@ class Acervo:
                 out.append({"i": i, "nums": self.numeros(i) or "—", "tit": s["titulo"], "cias": True,
                             "grp": "CIAS" if num_int(i) is not None else "AVULSOS DAS CIAS", "sigla": ""})
             return out
+        blocos, palavras_embaixo = temas_pedidos(f) if f else ([], True)
+        if blocos:
+            por_num = {num_int(i): i for i in range(len(self.louvores))
+                       if self.louvores[i].get("col") == "Coletânea 2018" and num_int(i) is not None}
+            out = []
+            for cab, nums in blocos:
+                for n in nums:
+                    i = por_num.get(n)
+                    if i is not None:
+                        out.append({"i": i, "nums": self.numeros(i) or "—", "tit": self.louvores[i]["titulo"], "cias": False,
+                                    "grp": "TEMA · " + cab.upper(), "sigla": ""})
+            if palavras_embaixo and not f.startswith("tema"):
+                ja = {x["i"] for x in out}
+                resto = self._por_palavras(texto, f, comparar)
+                out += [{"i": i, "nums": self.numeros(i) or "—", "tit": self.louvores[i]["titulo"],
+                         "cias": self.louvores[i].get("col") == "CIA 2018", "grp": "TAMBÉM PELA LETRA",
+                         "sigla": SIGLA_COL.get(self.louvores[i].get("col"), "")} for i in resto if i not in ja]
+            return out
         if not f:
             achados = sorted((i for i in range(len(self.louvores)) if i not in self.principal_de), key=chave)
             agrupar = True
@@ -540,25 +558,7 @@ class Acervo:
             achados.sort(key=chave)
             agrupar = True
         else:
-            # PALAVRAS: o pontuarLouvor da 3.0.13 em todos (a repetida não aparece: quem aparece é a principal) e a ordem
-            # por proximidade; empate = a mesma ordem da lista inteira (coletânea, número, chegada)
-            if self._pont is None:
-                self._montar_pont()
-            alvo, alvo_som = f, som_da_frase(texto)
-            palavras = alvo.split()
-            pts = {}
-            for i in range(len(self.louvores)):
-                if i in self.principal_de:
-                    continue
-                tit, letra, sons = self._pont[i]
-                v = pontuar_louvor(tit, letra, sons, alvo, palavras, alvo_som)
-                if v:
-                    pts[i] = v
-            def comparar_p(a, b):
-                if pts[a] != pts[b]:
-                    return pts[b] - pts[a]
-                return comparar(a, b)
-            achados, agrupar = sorted(pts, key=functools.cmp_to_key(comparar_p)), False
+            achados, agrupar = self._por_palavras(texto, f, comparar), False
         # o cabeçalho da coletânea vai em cada linha ("grp"): o painel desenha como seção que gruda no topo (sticky)
         out = []
         for i in achados:
@@ -567,13 +567,85 @@ class Acervo:
                         "grp": self.nome_col(i) if agrupar else "", "sigla": "" if agrupar else SIGLA_COL.get(s.get("col"), "")})
         return out
 
+    def _por_palavras(self, texto, f, comparar):
+        """PALAVRAS: o pontuarLouvor da 3.0.13 em todos (a repetida não aparece: quem aparece é a principal) e a ordem por
+        proximidade; empate = a mesma ordem da lista inteira (coletânea, número, chegada)."""
+        import functools
+        if self._pont is None:
+            self._montar_pont()
+        alvo, alvo_som = f, som_da_frase(texto)
+        palavras = alvo.split()
+        pts = {}
+        for i in range(len(self.louvores)):
+            if i in self.principal_de:
+                continue
+            tit, letra, sons = self._pont[i]
+            v = pontuar_louvor(tit, letra, sons, alvo, palavras, alvo_som)
+            if v:
+                pts[i] = v
+        def comparar_p(a, b):
+            if pts[a] != pts[b]:
+                return pts[b] - pts[a]
+            return comparar(a, b)
+        return sorted(pts, key=functools.cmp_to_key(comparar_p))
+
     def resumo_slides(self, i):
         s = self.louvores[self.da_vez(i)]
         return [((x.get("label") + ": ") if x.get("label") else "") + " / ".join(l.replace("\x01", "") for l in x.get("linhas") or [])
                 for x in s["slides"]]
 
 
-CATEGORIAS = ["Cultos", "Lema do ano", "Senhoras", "Oração", "Boas-vindas", "Avisos", "Base", "Meus fundos"]
+CATEGORIAS = ["Cultos", "Lema do ano", "Senhoras", "Oração", "Boas-vindas", "Avisos", "Estudos", "Eventos", "Base",
+              "Meus fundos"]          # 29/11: Estudos e Eventos (galeria de 22/11) não tinham botão de filtro
+
+# 29/11 (pedido dele: "pesquisar os louvores por tema (...) saber quais são os temas que existem"): os TEMAS OFICIAIS do
+# livro dos instrumentistas (Coletânea 2018, Cifrada Nível II págs 313-315; Conhecimento\temas_2911\temas_oficiais.json).
+# (nome, de, até, como se procura)
+TEMAS_2018 = [
+    ("Clamor", 1, 56, ("clamor",)),
+    ("Invocação e Comunhão", 57, 96, ("invocacao", "comunhao", "oracao", "invocacao e comunhao")),
+    ("Dedicação", 97, 200, ("dedicacao",)),
+    ("Morte, Ressurreição e Salvação", 201, 294, ("morte", "ressurreicao", "salvacao", "morte ressurreicao e salvacao")),
+    ("Consolo e Encorajamento", 295, 385, ("consolo", "encorajamento", "consolo e encorajamento")),
+    ("Santificação e Derramamento do Espírito Santo", 386, 477,
+     ("santificacao", "derramamento", "derramamento do espirito", "derramamento do espirito santo", "espirito santo")),
+    ("Volta de Jesus e Eternidade", 478, 571, ("volta de jesus", "eternidade", "volta de jesus e eternidade")),
+    ("Louvor", 572, 649, ()),                         # "louvor" sozinho é busca comum: "tema louvor"
+    ("Salmos de Louvor", 650, 665, ("salmos", "salmos de louvor")),
+    ("Grupo de Louvor", 666, 730, ("grupo de louvor",)),
+    ("Corinhos", 731, 794, ("corinhos", "corinho")),
+]
+# as listas do próprio livro para cultos especiais e grupos
+SELECOES_2018 = [
+    ("Ceia", [734, 590, 430, 211, 213, 431, 217, 73, 429, 205, 203, 87, 287, 470, 458, 432, 218, 267, 279, 212, 201, 130,
+              190, 433, 428, 463, 77, 716, 713]),
+    ("Casamento", [622, 651, 140, 193, 572, 669, 705, 578, 197, 667, 658, 176, 627, 141, 196, 376, 118, 676, 685, 602, 575,
+                   637, 643, 168, 619, 715]),
+    ("Sepultamento", [183, 535, 521, 543, 542, 541, 555, 207, 486, 489, 557, 127, 528, 529, 538, 523, 526, 319, 675, 298,
+                      540, 552, 125, 516, 670, 503, 718]),
+    ("Adolescentes", [622, 122, 665, 320, 659, 147, 151, 613, 377, 359, 209, 620, 170, 754, 525, 155, 511, 595, 556, 496,
+                      358, 576, 249, 248, 123]),
+    ("Jovens", [641, 450, 621, 276, 653, 167, 292, 329, 182, 354, 362, 625, 72, 198, 684, 544, 228, 635, 368, 191, 577,
+                221, 545, 205, 203, 569, 176, 256, 548, 660, 273, 729, 369, 455, 282, 474, 194, 631, 270, 730, 637, 678,
+                355, 478]),
+    ("Senhoras", [183, 542, 140, 582, 215, 169, 344, 157, 142, 353, 340, 297, 661, 200, 336, 644, 187, 617, 657, 581, 453,
+                  321, 137, 452, 277, 360, 367, 177, 172, 67, 190, 168, 275]),
+]
+def temas_pedidos(f):
+    """A busca é de tema? -> (lista de (cabeçalho, números), se a busca por palavras vem embaixo). Senão, ([], True)."""
+    tudo = [("%s · %d a %d" % (n, a, b), list(range(a, b + 1))) for n, a, b, _ in TEMAS_2018]
+    sel = [("%s · %d do livro" % (n, len(v)), v) for n, v in SELECOES_2018]
+    if f in ("tema", "temas"):
+        return tudo + sel, False
+    com_palavra = f.startswith("tema ") or f.startswith("temas ")
+    q = f.split(" ", 1)[1] if com_palavra else f
+    for (cab, nums), (n, a, b, como) in zip(tudo, TEMAS_2018):
+        if q in como or (com_palavra and q == so_letras(n)):
+            return [(cab, nums)], not com_palavra
+    for (cab, nums), (n, v) in zip(sel, SELECOES_2018):
+        if q == so_letras(n):
+            return [(cab, nums)], not com_palavra
+    return [], True
 ESPERA_ICM = "fundos/espera.jpg"
 # os dados do OPERADOR (a espera escolhida, os fundos dele) ficam fora do programa, como na 3.0.12: sobrevivem a
 # qualquer atualização. O Nativo grava no PRÓPRIO arquivo; o da 3.0.12 (configuracoes.json) só é LIDO, nunca
@@ -1041,7 +1113,7 @@ def importar_apresentacao(caminho):
 # tomAgora, projetarCifraTelao). A prova_cifra.py roda as funções do PRÓPRIO app.js no Node e compara tudo.
 ARQ_ACORDES = os.path.join(DADOS_USUARIO, "cifras", "acordes.json")
 # 08/11 (HD: "o celular ficou abandonado"): a cópia do usuário só se renova quando a 3.0.x é INSTALADA; no Vaio era a de
-# 10/10, no PC de casa a de 24/10, sem as correções de 03/11, e as ocultas (do pacote) já eram as novas. O pacote do Linux traz
+# 10/10, no Alpha a de 24/10, sem as correções de 03/11, e as ocultas (do pacote) já eram as novas. O pacote do Linux traz
 # o banco conferido em <programa>/cifras/acordes.json: esse vence, como os dados.
 _MEU_ACORDES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cifras", "acordes.json")
 if not getattr(_sys, "frozen", False) and os.path.exists(_MEU_ACORDES):
@@ -1138,6 +1210,30 @@ def tipo_da_linha(t):
     return ""
 
 
+def _letras(t):
+    """[(letra sem acento e maiúscula, posição)]: o casamento cifra x slide ignora pontuação e acento."""
+    out = []
+    for i, c in enumerate(t):
+        d = unicodedata.normalize("NFD", c.upper())[0]
+        if d.isalnum():
+            out.append((d, i))
+    return out
+
+
+def na_linha(t, na, passos, bemol):
+    """29/11: os acordes escritos DENTRO da linha ("Introdução: C, G, Am", "(G7 para repetir)"), como no livro: transpõe
+    cada um no lugar (da direita para a esquerda) e devolve [linha, [[coluna, tamanho], ...]] para pintar."""
+    pares = sorted((int(c), str(n)) for c, n in na or [])
+    for c, n in reversed(pares):
+        t = t[:c] + transpor_acorde(n, passos, bemol) + t[c + len(n):]
+    marcas, desvio = [], 0
+    for c, n in pares:
+        novo = transpor_acorde(n, passos, bemol)
+        marcas.append([c + desvio, len(novo)])
+        desvio += len(novo) - len(n)
+    return t, marcas
+
+
 class Cifras:
     def __init__(self, arq=ARQ_ACORDES):
         self.arq = arq
@@ -1212,6 +1308,10 @@ class Cifras:
             a = [[c, transpor_acorde(n, desloc, bemol)] for c, n in (l.get("a") or [])]
             limpo = t.replace("\x01", "")
             linhas.append({"ac": fila_de_acordes(a), "t": limpo, "tipo": tipo_da_linha(t), "tr": tracos(limpo, l.get("a"))})
+            if l.get("na"):
+                linhas[-1]["t"], linhas[-1]["na"] = na_linha(limpo, l["na"], desloc, bemol)
+            if l.get("chave"):                    # a repetição: o painel desenha a barra do livro
+                linhas[-1]["chave"] = l["chave"]
         return {"ok": True, "tom": tom, "agora": agora, "desloc": desloc, "cab": cab, "linhas": linhas}
 
     def paginas(self, k, desloc=0):
@@ -1220,13 +1320,108 @@ class Cifras:
         if not reg:
             return []
         bemol = usa_bemol(tom_agora(reg.get("tom") or "", desloc))
-        pares = []
+        pares, chave = [], ""
         for l in reg["linhas"]:
             if RE_FICHA.search(l.get("t") or ""):
                 continue
+            if chave and l.get("chave") != chave:     # no telão, "(bis no final)" logo depois do bloco repetido
+                pares.append(["", "(%s)" % chave])
+            chave = l.get("chave") or ""
             a = [[c, transpor_acorde(n, desloc, bemol)] for c, n in (l.get("a") or [])]
             pares.append([fila_de_acordes(a), (l.get("t") or "").replace("\x01", "")])
+            if l.get("na"):
+                pares[-1][1], marcas = na_linha(pares[-1][1], l["na"], desloc, bemol)
+                pares[-1].append(marcas)
+        if chave:
+            pares.append(["", "(%s)" % chave])
         return [pares[i:i + PARES_POR_PAG] for i in range(0, len(pares), PARES_POR_PAG)]
+
+    def por_tela(self, k, telas, desloc=0):
+        """29/11 (pedido dele 14h: "como se você só trocasse uma skin"): a cifra sobre o SLIDE NORMAL. Para cada tela da
+        letra, os acordes de cada linha [[letra (posição na linha), acorde]] e o que vem escrito depois dela ("(G7 para
+        repetir)", "Instrumentos: ..."); na 1ª tela o cabeçalho ("Tom · Ritmo", "Introdução"). Casa letra a letra, sem
+        acento nem pontuação; trecho escrito um pouco diferente casa pelo mais parecido (>= 0,85)."""
+        reg = self.ler(k)
+        if not reg:
+            return None
+        bemol = usa_bemol(tom_agora(reg.get("tom") or "", desloc))
+        S, ancoras, depois, cab, finais, inicios = "", [], [], [], [], []
+        for l in reg["linhas"]:
+            t = (l.get("t") or "").replace("\x01", "").split("|")[0].rstrip()
+            a = l.get("a") or []
+            na = l.get("na")
+            if not t.strip() or RE_FICHA.search(t) or RE_ROTULO.search(t) or re.match(r"(?i)^\s*(coro\b|cantar a )", t):
+                continue
+            if na and not a:                                  # "Introdução: ...", "Instrumentos: ..."
+                txt, marcas = na_linha(t, na, desloc, bemol)
+                (depois.append([len(S), txt, marcas]) if S else cab.append([txt, marcas]))
+                continue
+            if not S and not a and (re.match(r"(?i)^\s*(tom\b|ritmo)", t) or re.search(r"\([A-G][#b]?m?\)\s*$", t)):
+                if desloc:
+                    t = re.sub(r"(?i)^(\s*tom\s*:\s*)([A-G][#b]?)", lambda m: m.group(1) + transpor(m.group(2), desloc, bemol), t)
+                cab.append([t, []])
+                continue
+            if re.match(r"(?i)^\s*final\s*:", t):             # o final não muda o casamento: os acordes dele vão no rodapé
+                finais.append("  ".join(transpor_acorde(n, desloc, bemol) for _, n in a))
+                continue
+            resto = None
+            if na:                                            # "...CORAÇÃO.  (G7 para repetir)": a instrução sai da letra
+                i = t.find("  (")
+                if i >= 0:
+                    txt, marcas = na_linha(t, na, desloc, bemol)
+                    j = txt.find("  (")
+                    resto = [txt[j + 2:], [[c - j - 2, n] for c, n in marcas if c >= j + 2]]
+                    t = t[:i]
+            f = _letras(t)
+            if f:
+                ini = len(S)
+                inicios.append(ini)
+                S += "".join(c for c, _ in f)
+                for col, nome in a:
+                    j = next((n for n, (_, p) in enumerate(f) if p >= col), None)
+                    nome = transpor_acorde(nome, desloc, bemol)
+                    ancoras.append((ini + j, nome, False) if j is not None else (ini + len(f) - 1, nome, True))
+            if resto:
+                depois.append([len(S)] + resto)
+        saida, onde = [], 0
+        for tela in telas:
+            linhas, apos = [], []
+            for linha in tela:
+                limpa = linha.replace("\x01", "")
+                f = _letras(limpa)
+                alvo = "".join(c for c, _ in f)
+                p = S.find(alvo, onde) if alvo else -1
+                if p < 0 and alvo:
+                    p = S.find(alvo)
+                mapa = {}
+                if p >= 0:
+                    mapa = {p + n: n for n in range(len(alvo))}
+                elif len(alvo) >= 8:
+                    melhor = (0.85, -1, None)
+                    for q in inicios + [m for i0 in inicios for m in range(i0 + 1, i0 + 40) if m < len(S)]:
+                        sm = difflib.SequenceMatcher(None, S[q:q + len(alvo)], alvo, autojunk=False)
+                        if sm.real_quick_ratio() > melhor[0] and sm.ratio() > melhor[0]:
+                            melhor = (sm.ratio(), q, sm)
+                    p = melhor[1]
+                    if p >= 0:
+                        for i1, j1, n in melhor[2].get_matching_blocks():
+                            for d in range(n):
+                                mapa[p + i1 + d] = j1 + d
+                ac = []
+                for pos, nome, alem in ancoras:
+                    if pos in mapa:
+                        ac.append([len(limpa) + 1 if alem else f[mapa[pos]][1], nome])
+                linhas.append(ac)
+                if p >= 0:
+                    fim = p + len(alvo)
+                    apos += [[txt, marcas] for q, txt, marcas in depois if p < q <= fim]
+                    onde = fim
+            saida.append({"acordes": linhas, "apos": apos})
+        if saida:
+            saida[0]["cab"] = cab
+            if finais:
+                saida[-1]["apos"] = saida[-1]["apos"] + [["Final: " + finais[-1], []]]
+        return saida
 
 
 if __name__ == "__main__":

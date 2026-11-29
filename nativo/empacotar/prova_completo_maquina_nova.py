@@ -19,7 +19,7 @@ t0 = time.time()
 with zipfile.ZipFile(EXE) as z:
     n = len(z.namelist()); z.extractall(dest)
 seg = time.time() - t0
-confere("extrai o pacote inteiro", n > 5000, "%d arquivos em %.0f s (SSD do PC de casa)" % (n, seg))
+confere("extrai o pacote inteiro", n > 5000, "%d arquivos em %.0f s (SSD do Alpha)" % (n, seg))
 interno = os.path.join(dest, "SistemaNativo", "_internal")
 # a "máquina nova": pasta do usuário vazia, o programa instalado (frozen) neste lugar
 os.environ["APPDATA"] = tempfile.mkdtemp(prefix="prova_appdata_vazio_")

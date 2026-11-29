@@ -1,7 +1,7 @@
 #!/bin/bash
 # INSTALA o Sistema Nativo num Linux (o caminho feito à mão no Vaio em 07/11/2026, escrito para refazer igual).
 # Pré-requisito: a 3.0.12 já instalada em ~/Sistema-ICM/sistema-projecao-3.0.12 (os dados vêm dela) e o código do nativo
-# copiado em ~/Sistema-ICM/nativo (a pasta Nativo do PC de casa). Não mexe na 3.0.12 nem no ícone "Sistema ICM".
+# copiado em ~/Sistema-ICM/nativo (a pasta Nativo do Alpha). Não mexe na 3.0.12 nem no ícone "Sistema ICM".
 # uso:  bash ~/Sistema-ICM/nativo/linux/instalar.sh
 set -e
 VENV="$HOME/.sistema-nativo/venv69"

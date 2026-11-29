@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""TEXTURA COMPRIMIDA NOSSA (10/11/2026). O leitor de .ktx do Qt Quick só conhece
+"""TEXTURA COMPRIMIDA NOSSA (10/11/2026, consulta 549: o Sistema em BC7). O leitor de .ktx do Qt Quick só conhece
 BC1/BC2/BC3 (qsgcompressedtexture.cpp, Qt 6.9 e atual: BC7 cai em UnknownFormat e não desenha, sem aviso). O item
 TexBC lê o .ktx FORA da linha da interface, cria a textura na placa no formato do arquivo (BC7 0x8E8C, DXT5 0x83F3,
 DXT1 0x83F0/1) e manda os bytes como estão: o processador não decodifica nada. Uma textura por (janela, arquivo),

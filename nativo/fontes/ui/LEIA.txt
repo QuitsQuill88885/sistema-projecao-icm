@@ -3,3 +3,7 @@ Painel ICM — a letra do painel do Sistema Nativo (07/11/2026).
 (o gancho sobe 457 unidades; a haste encurta), como o da Segoe UI, nos 4 pesos.
 A licença da Selawik reserva o nome "Selawik"; por isso a versão alterada se chama "Painel ICM" (OFL, item 3).
 Gerada por Nativo/ferramentas/fonte_painel.py a partir dos arquivos originais. Licença: OFL-Selawik.txt.
+
+Leitura ICM (24/11/2026): a letra do VERSÍCULO no telão. É a Source Sans 3 (Adobe, SIL Open Font License 1.1), itálica
+fixa no peso 600; a licença reserva o nome "Source", por isso a versão alterada se chama "Leitura ICM" (OFL, item 3).
+Gerada por Nativo/ferramentas/fonte_leitura.py. Licença: OFL-SourceSans.txt. Outfit-600-Obliqua.ttf: outfit_obliqua.py 600.

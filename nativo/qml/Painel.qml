@@ -10,10 +10,11 @@ import QtQuick.Window
 import QtQuick.Dialogs
 import QtQuick.Shapes
 import "Tema.js" as T
+import "Instr.js" as Instr
 
 ApplicationWindow {
     id: painel
-    // cabe na tela do operador (o PC de casa tem 800x600; PC de igreja 1024x768): nada fica para fora da janela
+    // cabe na tela do operador (o Alpha tem 800x600; PC de igreja 1024x768): nada fica para fora da janela
     // 08/11: o tamanho e o lugar da 3.0.x (janela_312 no Python); sem ele (provas que montam o QML sozinhas), o de antes
     width: typeof janelaInicial !== "undefined" ? janelaInicial.w : Math.min(1280, Screen.desktopAvailableWidth)
     height: typeof janelaInicial !== "undefined" ? janelaInicial.h : Math.min(760, Screen.desktopAvailableHeight - 30)
@@ -41,21 +42,36 @@ ApplicationWindow {
     property int larguraFolha: 0         // a linha mais comprida, em caracteres (a folha rola de lado se não couber)
     property string folhaHtml: ""        // a folha inteira num texto só (StyledText): acorde dourado, Coro/bis/Introdução pintados
     property var folhaMarcas: []         // os tracinhos do ritmo: [[ponto de cima, ponto de baixo], ...]
+    property var folhaChaves: []         // a barra da repetição, como no livro: [[ponto de cima, ponto de baixo], ...]
     property int folhaLinhas: 0          // quantas linhas a folha desenha (acordes + letra)
     function abrirCifra(i) { cifraIdx = i; cifraDesloc = 0; tonsAbertos = false; cifraAberta = true; redesenharCifra(); cifraFolha.lista.contentY = 0 }
     function escF(t) { return String(t).split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split(" ").join("&nbsp;") }
     function montarFolha() {
         var L = folha.linhas || [], linhas = [], marcas = [], m = 0
         var lin = cifraFonte * 1.45, cw = cifraFolha.fm.advanceWidth("M"), alto = cifraFonte * 1.05
+        var planos = [], chaves = [], ini = -1, larg = 0, rotulo = ""
+        function fechaChave() {               // a barra inteira ao lado do bloco e o "bis no final" junto, no meio dela
+            var fim = linhas.length, col = larg + 2, x = cw * col
+            chaves.push([Qt.point(x, ini * lin + 2), Qt.point(x, fim * lin - 2)])
+            var p = rotulo.split(" "), a = ini + Math.max(0, Math.floor((fim - ini - p.length) / 2))
+            for (var q = 0; q < p.length && a + q < fim; q++)
+                linhas[a + q] += new Array(Math.max(1, col + 2 - planos[a + q])).join("&nbsp;") + "&nbsp;<b><i>" + escF(p[q]) + "</i></b>"
+            m = Math.max(m, col + 2 + 6); ini = -1; larg = 0
+        }
         for (var k = 0; k < L.length; k++) {
             var l = L[k]
             m = Math.max(m, l.ac.length, l.t.length)
+            if (ini >= 0 && (l.chave || "") !== rotulo) fechaChave()
+            if (l.chave) { if (ini < 0) { ini = linhas.length; rotulo = l.chave } larg = Math.max(larg, l.t.length, l.ac.length) }
+            if (l.ac !== "") planos.push(l.ac.length)
+            planos.push(l.t.length)
             if (l.ac !== "") linhas.push("<font color=\"#f5d76e\"><b>" + escF(l.ac) + "</b></font>")
             var t = l.tipo === "rot" ? escF(l.t.toUpperCase()) : escF(l.t)
+            var mk = l.tipo === "rot" ? null : Instr.marcar(l.t, l.na, "#f5d76e")   // 29/11: como no livro (Instr.js)
             // .folha .rot{font-weight:700;letter-spacing:.08em;text-transform:uppercase} (o espaço faltava, 08/11)
             if (l.tipo === "rot") t = "<span style='letter-spacing:" + (cifraFonte * 0.08).toFixed(2) + "px'><font color=\"#f5d76e\"><b>" + t + "</b></font></span>"
-            else if (l.tipo === "intro") t = "<font color=\"#79c0ff\"><i>" + t + "</i></font>"
-            else if (l.tipo === "rep") t = "<font color=\"#f5d76e\"><i>" + t + "</i></font>"
+            else if (mk !== null) t = mk
+            else if (l.tipo === "intro" || l.tipo === "rep") t = "<b><i>" + t + "</i></b>"
             var y0 = linhas.length * lin + (lin - alto) / 2
             for (var j = 0; j < l.tr.length; j++) {
                 var x = Math.round(cw * l.tr[j]) - 0.5
@@ -63,8 +79,9 @@ ApplicationWindow {
             }
             linhas.push(t === "" ? "&nbsp;" : t)
         }
+        if (ini >= 0) fechaChave()
         larguraFolha = m; folhaLinhas = linhas.length
-        folhaHtml = linhas.join("<br>"); folhaMarcas = marcas
+        folhaHtml = linhas.join("<br>"); folhaMarcas = marcas; folhaChaves = chaves
     }
     onCifraFonteChanged: { controle.guardarCifraFonte(cifraFonte); if (cifraAberta) montarFolha() }   // A−/A+ grava e refaz os tracinhos
     function redesenharCifra() {
@@ -74,7 +91,7 @@ ApplicationWindow {
         montarFolha()
         cifraFolha.lista.contentY = y
     }
-    function fecharCifra() { cifraAberta = false; tonsAbertos = false; folha = ({}); tons = []; folhaHtml = ""; folhaMarcas = [] }   // solta a folha da memória
+    function fecharCifra() { cifraAberta = false; tonsAbertos = false; folha = ({}); tons = []; folhaHtml = ""; folhaMarcas = []; folhaChaves = [] }   // solta a folha da memória
     // com a folha aberta e o slide passando, o louvor vira: a folha acompanha (seguirCifraDoSlide). Louvor sem cifra
     // não apaga a folha: o operador pode estar lendo de propósito enquanto projeta um versículo.
     Connections {
@@ -263,9 +280,10 @@ ApplicationWindow {
             categorias: { painel.estiloAtual; return controle.categoriasFundo() }
             noAr: controle.fundoNoAr
             Connections { target: controle; function onEsperaMudou() { vFundos.itens = controle.fundos(); vFundos.categorias = controle.categoriasFundo() } }
-            onClique: (i) => { controle.projetarFundo(i); toast.mostrar("Fundo: " + (controle.sobreFundo(i).nome || "")) }
-            onDuplo: (i) => { controle.definirEspera(i); toast.mostrar("★ Tela de espera: " + (controle.sobreFundo(i).nome || "")) }
-            onEspera: (i) => { controle.definirEspera(i); toast.mostrar("Tela de espera: " + (controle.sobreFundo(i).nome || "")) }
+            // 23/11 (lista dele 22/11): UM clique = esta é a tela de espera, e ela já aparece no telão (moldura dourada)
+            onClique: (i) => { controle.escolherEspera(i); toast.mostrar("★ Tela de espera: " + (controle.sobreFundo(i).nome || "")) }
+            onDuplo: (i) => { controle.escolherEspera(i); toast.mostrar("★ Tela de espera: " + (controle.sobreFundo(i).nome || "")) }
+            onEspera: (i) => { controle.escolherEspera(i); toast.mostrar("★ Tela de espera: " + (controle.sobreFundo(i).nome || "")) }
             onApagar: (i) => { avApagarFundo.k = i; avApagarFundo.info = controle.sobreFundo(i); avApagarFundo.abrir() }
             onAdicionar: { addNome.text = ""; avAddFundo.arquivo = ""; avAddFundo.abrir() }
         }

@@ -28,6 +28,7 @@ DADOS = ["louvores.js", "repeticoes.js", "cifras_ocultas.json",
          # Linux lia as de 05/09 da pasta da 3.0.12
          "sugestoes.js", "temas.js", "tipologia.js",
          "previa_cias43.json",
+         "repetidos.js",   # 29/11: os louvores em duas versões (qual se esconde); sem ele o Vaio lia o de 3.0.12
          "galeria.js"]   # 22/11: a galeria de fundos (os da igreja do Glorifica e o convite da EBD); as imagens vão em fundos/galeria   # 20/11: a letra na prévia das CIAS só 4:3 (ferramentas/previa_cias43.py)
 # e o controle.html do celular da 3.0.13 (os consertos do culto de 08/11): no Vaio o servidor é o da pasta da 3.0.12, que
 # não se mexe; o rede.py serve este no lugar daquele.
